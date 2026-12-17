@@ -172,11 +172,11 @@ public class SkiaTagRenderer
                 TextAlignment.Right => area.Left + area.Width - lineWidth,
                 _ => area.Center.X - lineWidth / 2
             };
-            DrawTextLine(canvas, lines[i], (float)lineX, (float)lineY, font, paint, letterSpacing);
+            DrawTextLine(canvas, lines[i], (float)lineX, (float)lineY, font, paint, letterSpacing, settings.Underline, settings.StrikeThrough);
         }
     }
 
-    private static void DrawTextLine(SKCanvas canvas, string text, float x, float y, SKFont font, SKPaint paint, float letterSpacing)
+    private static void DrawTextLine(SKCanvas canvas, string text, float x, float y, SKFont font, SKPaint paint, float letterSpacing, bool underline, bool strikeThrough)
     {
         if (string.IsNullOrEmpty(text))
             return;
@@ -184,6 +184,7 @@ public class SkiaTagRenderer
         if (Math.Abs(letterSpacing) < 0.0001f)
         {
             canvas.DrawText(text, x, y, font, paint);
+            DrawDecoration(canvas, x, y, MeasureTextWidth(text, font, paint, 0), font.Size, paint, underline, strikeThrough);
             return;
         }
 
@@ -206,6 +207,18 @@ public class SkiaTagRenderer
         using var blob = builder.Build();
         if (blob != null)
             canvas.DrawText(blob, 0, 0, paint);
+        DrawDecoration(canvas, x, y, currentX - x, font.Size, paint, underline, strikeThrough);
+    }
+
+    private static void DrawDecoration(SKCanvas canvas, float x, float baseline, float width, float size, SKPaint source, bool underline, bool strikeThrough)
+    {
+        if (!underline && !strikeThrough)
+            return;
+        using var decoration = new SKPaint { Color = source.Color, IsAntialias = true, StrokeWidth = Math.Max(0.1f, size * 0.08f), Style = SKPaintStyle.Stroke };
+        if (underline)
+            canvas.DrawLine(x, baseline + size * 0.12f, x + width, baseline + size * 0.12f, decoration);
+        if (strikeThrough)
+            canvas.DrawLine(x, baseline - size * 0.35f, x + width, baseline - size * 0.35f, decoration);
     }
 
     private static float MeasureTextWidth(string text, SKFont font, SKPaint paint, float letterSpacing)

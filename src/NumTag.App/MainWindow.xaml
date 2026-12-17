@@ -240,6 +240,7 @@
                         <StackPanel Margin="4,2">
                             <ComboBox ItemsSource="{Binding FontFamilies}" SelectedItem="{Binding SelectedFontFamily}"
                                       IsEditable="True" Margin="4,2" FontSize="12"/>
+                            <Button Content="Загрузить TTF/OTF" Command="{Binding BrowseFontCommand}" Margin="4,2"/>
                             <Grid Margin="4,2">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -289,6 +290,10 @@
                                          Text="{Binding LetterSpacing, UpdateSourceTrigger=PropertyChanged}"/>
                                 <CheckBox Grid.Row="1" Grid.Column="1" IsChecked="{Binding TextAutoFit}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                             </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="4,2">
+                                <ToggleButton Content="Подчёркивание" IsChecked="{Binding TextUnderline}" Margin="0,0,4,0" Padding="6,2"/>
+                                <ToggleButton Content="Зачёркивание" IsChecked="{Binding TextStrikeThrough}" Padding="6,2"/>
+                            </StackPanel>
                             <Grid Margin="4,2">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -502,9 +507,9 @@
                     </ToolBar>
                 </ToolBarTray>
 
-                <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1" Margin="4">
-                    <Grid>
-                        <Image x:Name="PreviewImage" Stretch="Uniform" Margin="8" RenderTransformOrigin="0.5,0.5">
+                <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1" Margin="4" ClipToBounds="True">
+                    <Grid ClipToBounds="True">
+                        <Image x:Name="PreviewImage" Stretch="Uniform" Margin="8" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
                             <Image.RenderTransform>
                                 <ScaleTransform ScaleX="{Binding PreviewZoom}" ScaleY="{Binding PreviewZoom}"/>
                             </Image.RenderTransform>

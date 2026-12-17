@@ -49,6 +49,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         GenerateCommand = new RelayCommand(_ => GenerateAndPreview());
         BrowseDataCommand = new RelayCommand(_ => BrowseData());
         BrowseLogoCommand = new RelayCommand(_ => BrowseLogo());
+        BrowseFontCommand = new RelayCommand(_ => BrowseFont());
         ExportCommand = new RelayCommand(_ => Export(), _ => CanExport());
         ShowHelpCommand = new RelayCommand(_ => ShowHelp());
         ShowAboutCommand = new RelayCommand(_ => ShowAbout());
@@ -147,6 +148,8 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _fontSizeMm = "8";
     [ObservableProperty] private bool _textBold;
     [ObservableProperty] private bool _textItalic;
+    [ObservableProperty] private bool _textUnderline;
+    [ObservableProperty] private bool _textStrikeThrough;
     [ObservableProperty] private string _selectedTextAlignment = "По центру";
     [ObservableProperty] private string _selectedVerticalAlignment = "Посередине";
     [ObservableProperty] private string _letterSpacing = "0";
@@ -209,6 +212,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public ICommand GenerateCommand { get; }
     public ICommand BrowseDataCommand { get; }
     public ICommand BrowseLogoCommand { get; }
+    public ICommand BrowseFontCommand { get; }
     public ICommand ExportCommand { get; }
     public ICommand ShowHelpCommand { get; }
     public ICommand ShowAboutCommand { get; }
@@ -353,6 +357,13 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         {
             AppLogger.Warn("Logo aspect: " + ex.Message);
         }
+    }
+
+    private void BrowseFont()
+    {
+        var dlg = new OpenFileDialog { Filter = "Шрифты (*.ttf;*.otf)|*.ttf;*.otf" };
+        if (dlg.ShowDialog(_window) == true)
+            SelectedFontFamily = dlg.FileName;
     }
 
     private void GenerateAndPreview()
@@ -523,6 +534,8 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         t.Text.SizeMm = Parse(FontSizeMm, 8);
         t.Text.Bold = TextBold;
         t.Text.Italic = TextItalic;
+        t.Text.Underline = TextUnderline;
+        t.Text.StrikeThrough = TextStrikeThrough;
         t.Text.Align = SelectedTextAlignment switch
         {
             "Слева" => NumTag.Core.Document.TextAlignment.Left,
@@ -664,6 +677,8 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         FontSizeMm = t.Text.SizeMm.ToString("0.##");
         TextBold = t.Text.Bold;
         TextItalic = t.Text.Italic;
+        TextUnderline = t.Text.Underline;
+        TextStrikeThrough = t.Text.StrikeThrough;
         SelectedTextAlignment = t.Text.Align switch
         {
             NumTag.Core.Document.TextAlignment.Left => "Слева",
@@ -759,7 +774,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
         try
         {
-            using var bmp = RenderSheetPreview(_project, _layout);
+            using var bmp = RenderSheetPreview(_project, _layout, PreviewZoom);
             _window.PreviewImage.Source = ToBitmapImage(bmp);
         }
         catch (Exception ex)
@@ -776,10 +791,11 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         catch { return null; }
     }
 
-    private SKBitmap RenderSheetPreview(TagProject project, LayoutResult layout)
+    private SKBitmap RenderSheetPreview(TagProject project, LayoutResult layout, double previewZoom)
     {
         var (sw, sh) = project.Sheet.GetSizeMm();
-        var scale = Math.Min(4.0, 1600.0 / sw);
+        var zoom = Math.Clamp(previewZoom, 0.25, 4.0);
+        var scale = Math.Min(16.0, Math.Max(0.5, 1600.0 / sw * zoom));
         var bmp = new SKBitmap((int)(sw * scale), (int)(sh * scale));
         using var canvas = new SKCanvas(bmp);
         canvas.Clear(SKColors.White);

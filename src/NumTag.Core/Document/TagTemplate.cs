@@ -80,6 +80,8 @@ public class TextSettings : ObservableObject
     private double _sizeMm = 8.0;              // кегль в мм
     private bool _bold;
     private bool _italic;
+    private bool _underline;
+    private bool _strikeThrough;
     private TextAlignment _align = TextAlignment.Center;
     private TextVerticalAlign _vAlign = TextVerticalAlign.Middle;
     private double _letterSpacing;             // мм между буквами
@@ -93,6 +95,8 @@ public class TextSettings : ObservableObject
     public double SizeMm { get => _sizeMm; set => SetProperty(ref _sizeMm, value); }
     public bool Bold { get => _bold; set => SetProperty(ref _bold, value); }
     public bool Italic { get => _italic; set => SetProperty(ref _italic, value); }
+    public bool Underline { get => _underline; set => SetProperty(ref _underline, value); }
+    public bool StrikeThrough { get => _strikeThrough; set => SetProperty(ref _strikeThrough, value); }
     public TextAlignment Align { get => _align; set => SetProperty(ref _align, value); }
     public TextVerticalAlign VAlign { get => _vAlign; set => SetProperty(ref _vAlign, value); }
     public double LetterSpacing { get => _letterSpacing; set => SetProperty(ref _letterSpacing, value); }
