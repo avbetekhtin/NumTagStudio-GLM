@@ -150,7 +150,10 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _selectedTextAlignment = "По центру";
     [ObservableProperty] private string _selectedVerticalAlignment = "Посередине";
     [ObservableProperty] private string _letterSpacing = "0";
+    [ObservableProperty] private string _lineSpacing = "1.2";
     [ObservableProperty] private bool _textAutoFit = true;
+    [ObservableProperty] private string _textOffsetX = "0";
+    [ObservableProperty] private string _textOffsetY = "0";
 
     // ==== Свойства: Нумерация ====
     [ObservableProperty] private string _numberTemplate = "{{number}}";
@@ -193,6 +196,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _dataStatus = "Источник данных не выбран — нумерация по счётчику.";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _isDarkTheme;
+    [ObservableProperty] private double _previewZoom = 1.0;
 
     public ObservableCollection<LayerViewModel> Layers { get; } = new();
 
@@ -532,7 +536,10 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             _ => TextVerticalAlign.Middle
         };
         t.Text.LetterSpacing = Parse(LetterSpacing, 0);
+        t.Text.LineSpacing = Parse(LineSpacing, 1.2);
         t.Text.AutoFit = TextAutoFit;
+        t.Text.OffsetXMm = Parse(TextOffsetX, 0);
+        t.Text.OffsetYMm = Parse(TextOffsetY, 0);
 
         // Нумерация
         t.Number.Template = NumberTemplate;
@@ -670,7 +677,10 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             _ => "Посередине"
         };
         LetterSpacing = t.Text.LetterSpacing.ToString("0.##");
+        LineSpacing = t.Text.LineSpacing.ToString("0.##");
         TextAutoFit = t.Text.AutoFit;
+        TextOffsetX = t.Text.OffsetXMm.ToString("0.##");
+        TextOffsetY = t.Text.OffsetYMm.ToString("0.##");
 
         NumberTemplate = t.Number.Template;
         NumberPrefix = t.Number.Prefix;

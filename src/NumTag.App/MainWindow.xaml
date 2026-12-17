@@ -289,6 +289,34 @@
                                          Text="{Binding LetterSpacing, UpdateSourceTrigger=PropertyChanged}"/>
                                 <CheckBox Grid.Row="1" Grid.Column="1" IsChecked="{Binding TextAutoFit}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                             </Grid>
+                            <Grid Margin="4,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Label Content="Межстрочный интервал" Grid.Row="0" Style="{StaticResource TagLabel}"/>
+                                <TextBox Grid.Row="1" Style="{StaticResource MiniBox}"
+                                         Text="{Binding LineSpacing, UpdateSourceTrigger=PropertyChanged}"/>
+                            </Grid>
+                            <Grid Margin="4,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Label Content="Смещение X, мм" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                                <Label Content="Смещение Y, мм" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                                <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                         Text="{Binding TextOffsetX, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                         Text="{Binding TextOffsetY, UpdateSourceTrigger=PropertyChanged}"/>
+                            </Grid>
                         </StackPanel>
                     </Expander>
 
@@ -475,7 +503,18 @@
                 </ToolBarTray>
 
                 <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1" Margin="4">
-                    <Image x:Name="PreviewImage" Stretch="Uniform" Margin="8"/>
+                    <Grid>
+                        <Image x:Name="PreviewImage" Stretch="Uniform" Margin="8" RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform>
+                                <ScaleTransform ScaleX="{Binding PreviewZoom}" ScaleY="{Binding PreviewZoom}"/>
+                            </Image.RenderTransform>
+                        </Image>
+                        <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Orientation="Horizontal" Background="{DynamicResource Brush.Window.Background}" Margin="8">
+                            <TextBlock Text="Масштаб" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                            <Slider Width="180" Minimum="0.25" Maximum="4" Value="{Binding PreviewZoom, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding PreviewZoom, StringFormat={}{0:P0}}" Width="52" TextAlignment="Right" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                        </StackPanel>
+                    </Grid>
                 </Border>
             </Grid>
         </Grid>

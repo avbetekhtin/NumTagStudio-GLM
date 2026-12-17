@@ -86,6 +86,8 @@ public class TextSettings : ObservableObject
     private double _lineSpacing = 1.2;         // множитель
     private bool _autoFit = true;              // автоподгонка под ширину бирки
     private double _marginMm = 2.0;            // внутренний отступ текста
+    private double _offsetXMm;
+    private double _offsetYMm;
 
     public string FontFamily { get => _fontFamily; set => SetProperty(ref _fontFamily, value); }
     public double SizeMm { get => _sizeMm; set => SetProperty(ref _sizeMm, value); }
@@ -97,6 +99,8 @@ public class TextSettings : ObservableObject
     public double LineSpacing { get => _lineSpacing; set => SetProperty(ref _lineSpacing, value); }
     public bool AutoFit { get => _autoFit; set => SetProperty(ref _autoFit, value); }
     public double MarginMm { get => _marginMm; set => SetProperty(ref _marginMm, value); }
+    public double OffsetXMm { get => _offsetXMm; set => SetProperty(ref _offsetXMm, value); }
+    public double OffsetYMm { get => _offsetYMm; set => SetProperty(ref _offsetYMm, value); }
 }
 
 /// <summary>Формат номера: префикс, суффикс, нумерация.</summary>

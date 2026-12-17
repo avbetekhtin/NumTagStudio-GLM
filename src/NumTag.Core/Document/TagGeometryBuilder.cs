@@ -90,6 +90,7 @@ public static class TagGeometryBuilder
     {
         var m = t.Text.MarginMm;
         var area = new Rect(m, m, Math.Max(0, t.WidthMm - 2 * m), Math.Max(0, t.HeightMm - 2 * m));
+        area = new Rect(area.X + t.Text.OffsetXMm, area.Y + t.Text.OffsetYMm, area.Width, area.Height);
         // Обход отверстия сверху: уменьшаем верх текстовой зоны
         if (t.Hole.Kind != HoleKind.None && t.Hole.Position is HolePosition.TopCenter or HolePosition.Custom)
         {
