@@ -7,6 +7,7 @@ public partial class HelpWindow : Window
 {
     private static readonly string[] Topics =
     {
+        "О приложении",
         "Быстрый старт",
         "Переменные Excel",
         "Экспорт",
@@ -26,12 +27,25 @@ public partial class HelpWindow : Window
         if (TopicSelector.SelectedItem is not string topic) return;
         DocViewer.Document = topic switch
         {
+            "О приложении" => BuildAboutDoc(),
             "Переменные Excel" => BuildExcelDoc(),
             "Экспорт" => BuildExportDoc(),
             "Частые вопросы (FAQ)" => BuildFaqDoc(),
             "Поддержка" => BuildSupportDoc(),
             _ => BuildQuickStartDoc()
         };
+    }
+
+    private static FlowDocument BuildAboutDoc()
+    {
+        var doc = new FlowDocument();
+        doc.Blocks.Add(new Paragraph(new Run("О приложении") { FontWeight = FontWeights.Bold, FontSize = 20 }));
+        doc.Blocks.Add(new Paragraph(new Run(
+            "NumTag Studio — приложение для создания номерков и бирок, подготовки серий по данным Excel/CSV, раскладки на листе и экспорта в векторные форматы.")));
+        doc.Blocks.Add(new Paragraph(new Run("Рекомендации по логотипу") { FontWeight = FontWeights.Bold, FontSize = 16 }));
+        doc.Blocks.Add(new Paragraph(new Run(
+            "Для качественного экспорта желательно использовать логотип в векторном формате EPS, AI, SVG, DXF, CDR и аналогичных форматах. Если используется растровый логотип, рекомендуется чёрно-белое 8-битное изображение с разрешением не менее 300 dpi.")));
+        return doc;
     }
 
     private static FlowDocument BuildQuickStartDoc()
@@ -93,6 +107,7 @@ public partial class HelpWindow : Window
         var doc = new FlowDocument();
         doc.Blocks.Add(new Paragraph(new Run("Поддержка") { FontWeight = FontWeights.Bold, FontSize = 20 }));
         doc.Blocks.Add(new Paragraph(new Run(
+            "Telegram: @abetekhtin\n" +
             "E-mail: support@numtag.example\n\n" +
             "Перед обращением приложите файл журнала: %LOCALAPPDATA%\\NumTagStudio\\logs\\numtag-current.log\n" +
             "Укажите версию программы (О программе → версия).")));
