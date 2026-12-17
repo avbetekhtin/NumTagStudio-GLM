@@ -209,7 +209,13 @@ public class SheetGeometryBuilder
         for (var i = 0; i < lines.Length; i++)
         {
             // Точка привязки базовой линии строки с учётом вертикального якоря
-            var p = new Pt(area.Left, startY + lineH * i + settings.SizeMm * 0.8);
+            var x = settings.Align switch
+            {
+                TextAlignment.Left => area.Left,
+                TextAlignment.Right => area.Right,
+                _ => area.Center.X
+            };
+            var p = new Pt(x, startY + lineH * i + settings.SizeMm * 0.8);
             var placed = toSheet.Apply(p);
             yield return new ExportText
             {

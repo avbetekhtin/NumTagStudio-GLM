@@ -4,6 +4,7 @@ using NumTag.Core.Geometry;
 using NumTag.Core.Rendering;
 using NumTag.Core.Numbering;
 using System.IO;
+using Svg.Skia;
 
 namespace NumTag.App.Rendering;
 
@@ -88,12 +89,13 @@ public class SkiaTagRenderer
         }
 
         // 4. Логотип
-        if (!string.IsNullOrEmpty(template.Logo.SourcePath) && File.Exists(template.Logo.SourcePath) &&
-            template.Logo.Format == LogoFormat.Png)
+        if (!string.IsNullOrEmpty(template.Logo.SourcePath) && File.Exists(template.Logo.SourcePath))
         {
             try
             {
-                using var bmp = SKBitmap.Decode(template.Logo.SourcePath);
+                using var bmp = template.Logo.Format == LogoFormat.Svg
+                    ? DecodeSvg(template.Logo.SourcePath)
+                    : SKBitmap.Decode(template.Logo.SourcePath);
                 if (bmp != null)
                 {
                     ComputeLogoRect(template, out var x, out var y);
@@ -109,6 +111,23 @@ public class SkiaTagRenderer
                 System.Diagnostics.Debug.WriteLine($"Logo draw error: {ex.Message}");
             }
         }
+    }
+
+    private static SKBitmap? DecodeSvg(string path)
+    {
+        var svg = new SKSvg();
+        svg.Load(path);
+        if (svg.Picture is null)
+            return null;
+
+        var bounds = svg.Picture.CullRect;
+        var width = Math.Max(1, (int)Math.Ceiling(bounds.Width));
+        var height = Math.Max(1, (int)Math.Ceiling(bounds.Height));
+        var bitmap = new SKBitmap(width, height);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+        canvas.DrawPicture(svg.Picture);
+        return bitmap;
     }
 
     /// <summary>Прямоугольник логотипа в локальных координатах бирки (мм).</summary>
@@ -164,7 +183,7 @@ public class SkiaTagRenderer
 
         for (var i = 0; i < lines.Length; i++)
         {
-            var lineY = startY + lineH * i + settings.SizeMm * 0.8;
+            var lineY = startY + lineH * i + font.Size * 0.8;
             var lineWidth = MeasureTextWidth(lines[i], font, paint, letterSpacing);
             var lineX = settings.Align switch
             {

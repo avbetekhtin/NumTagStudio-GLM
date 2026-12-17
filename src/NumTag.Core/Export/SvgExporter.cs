@@ -54,6 +54,16 @@ public class SvgExporter
             foreach (var img in page.Images)
             {
                 if (!File.Exists(img.SourcePath)) continue;
+                var extension = Path.GetExtension(img.SourcePath);
+                if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
+                {
+                    var svgContent = File.ReadAllText(img.SourcePath, Encoding.UTF8);
+                    var encodedSvg = Convert.ToBase64String(Encoding.UTF8.GetBytes(svgContent));
+                    var svgOpacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
+                    sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"data:image/svg+xml;base64,{encodedSvg}\" preserveAspectRatio=\"none\"/>");
+                    continue;
+                }
+
                 var base64 = Convert.ToBase64String(File.ReadAllBytes(img.SourcePath));
                 var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
                 sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +

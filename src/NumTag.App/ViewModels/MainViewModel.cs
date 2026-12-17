@@ -337,7 +337,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     private void BrowseLogo()
     {
-        var dlg = new OpenFileDialog { Filter = "Изображение (*.png)|*.png" };
+        var dlg = new OpenFileDialog { Filter = "Логотип (*.svg;*.png)|*.svg;*.png" };
         if (dlg.ShowDialog(_window) != true) return;
         LogoPath = dlg.FileName;
 
@@ -399,7 +399,9 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
         var dlg = new SaveFileDialog
         {
-            Filter = "SVG (*.svg)|*.svg|PDF (*.pdf)|*.pdf|DXF (*.dxf)|*.dxf|EPS (*.eps)|*.eps|AI (*.ai)|*.ai|DWG (*.dwg)|*.dwg"
+            Filter = "SVG (*.svg)|*.svg",
+            DefaultExt = ".svg",
+            FileName = "numtag.svg"
         };
         if (dlg.ShowDialog(_window) != true) return;
 
@@ -414,23 +416,8 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
                 case ".svg":
                     new SvgExporter().Export(pages, dlg.FileName, sw, sh);
                     break;
-                case ".pdf":
-                    new PdfExporter().Export(pages, dlg.FileName, sw, sh);
-                    break;
-                case ".dxf":
-                    new DxfExporter().Export(pages, dlg.FileName, _project.Units);
-                    break;
-                case ".eps":
-                    new EpsExporter().Export(pages, dlg.FileName, sw, sh);
-                    break;
-                case ".ai":
-                    new AiPdfExporter().Export(pages, dlg.FileName, sw, sh);
-                    break;
-                case ".dwg":
-                    ExportDwg(dlg.FileName, options);
-                    break;
                 default:
-                    MessageBox.Show(_window, "Неизвестный формат.", "NumTag Studio");
+                    MessageBox.Show(_window, "Доступен только экспорт в SVG.", "NumTag Studio");
                     return;
             }
 
@@ -565,7 +552,9 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
         // Логотип
         t.Logo.SourcePath = File.Exists(LogoPath) ? LogoPath : null;
-        t.Logo.Format = LogoFormat.Png;
+        t.Logo.Format = Path.GetExtension(LogoPath).Equals(".svg", StringComparison.OrdinalIgnoreCase)
+            ? LogoFormat.Svg
+            : LogoFormat.Png;
         t.Logo.WidthMm = Parse(LogoWidth, 12);
         t.Logo.HeightMm = Parse(LogoHeight, 12);
         t.Logo.Anchor = SelectedLogoAnchor switch
