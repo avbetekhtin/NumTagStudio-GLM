@@ -145,45 +145,98 @@ public class SkiaTagRenderer
 
         var area = TagGeometryBuilder.GetTextArea(template);
         var lines = text.Split('\n');
-        var lineH = settings.SizeMm * settings.LineSpacing;
-        double startY = settings.VAlign switch
-        {
-            TextVerticalAlign.Top => area.Top,
-            TextVerticalAlign.Bottom => area.Bottom - lineH * lines.Length,
-            _ => area.Center.Y - lineH * lines.Length / 2
-        };
-
-        var textWidth = MeasureTextWidth(text, settings);
-        if (settings.AutoFit && textWidth > area.Width)
+        var letterSpacing = (float)settings.LetterSpacing;
+        var textWidth = lines.Length == 0 ? 0 : lines.Max(line => MeasureTextWidth(line, font, paint, letterSpacing));
+        if (settings.AutoFit && textWidth > area.Width && textWidth > 0)
         {
             var scaleFactor = area.Width / textWidth;
             font.Size = (float)(font.Size * scaleFactor);
         }
 
+        var lineH = font.Size * (float)settings.LineSpacing;
+        var totalHeight = lineH * lines.Length;
+        double startY = settings.VAlign switch
+        {
+            TextVerticalAlign.Top => area.Top,
+            TextVerticalAlign.Bottom => area.Bottom - totalHeight,
+            _ => area.Center.Y - totalHeight / 2
+        };
+
         for (var i = 0; i < lines.Length; i++)
         {
             var lineY = startY + lineH * i + settings.SizeMm * 0.8;
+            var lineWidth = MeasureTextWidth(lines[i], font, paint, letterSpacing);
             var lineX = settings.Align switch
             {
                 TextAlignment.Left => area.Left,
-                TextAlignment.Right => area.Left + area.Width - MeasureTextWidth(lines[i], settings),
-                _ => area.Center.X - MeasureTextWidth(lines[i], settings) / 2
+                TextAlignment.Right => area.Left + area.Width - lineWidth,
+                _ => area.Center.X - lineWidth / 2
             };
-            canvas.DrawText(lines[i], (float)lineX, (float)lineY, font, paint);
+            DrawTextLine(canvas, lines[i], (float)lineX, (float)lineY, font, paint, letterSpacing);
         }
     }
 
-    private float MeasureTextWidth(string text, TextSettings settings)
+    private static void DrawTextLine(SKCanvas canvas, string text, float x, float y, SKFont font, SKPaint paint, float letterSpacing)
     {
-        // SkiaSharp 2.88: MeasureText принимает ReadOnlySpan<ushort> (UTF-16 glyphs).
-        var glyphs = new ushort[text.Length];
-        for (var i = 0; i < text.Length; i++) glyphs[i] = text[i];
+        if (string.IsNullOrEmpty(text))
+            return;
 
-        using var typeface = LoadTypeface(settings);
-        using var font = new SKFont(typeface, (float)settings.SizeMm);
-        using var paint = new SKPaint();
-        var w = font.MeasureText(glyphs, paint);
-        return w;
+        if (Math.Abs(letterSpacing) < 0.0001f)
+        {
+            canvas.DrawText(text, x, y, font, paint);
+            return;
+        }
+
+        var glyphs = GetGlyphs(font, text);
+        if (glyphs.Length == 0)
+            return;
+
+        var positions = new SKPoint[glyphs.Length];
+        var currentX = x;
+        for (var index = 0; index < glyphs.Length; index++)
+        {
+            positions[index] = new SKPoint(currentX, y);
+            currentX += MeasureGlyph(font, paint, glyphs[index]);
+            if (index + 1 < glyphs.Length)
+                currentX += letterSpacing;
+        }
+
+        using var builder = new SKTextBlobBuilder();
+        builder.AddPositionedRun(glyphs, font, positions);
+        using var blob = builder.Build();
+        if (blob != null)
+            canvas.DrawText(blob, 0, 0, paint);
+    }
+
+    private static float MeasureTextWidth(string text, SKFont font, SKPaint paint, float letterSpacing)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+
+        var glyphs = GetGlyphs(font, text);
+        if (glyphs.Length == 0)
+            return 0;
+
+        var width = font.MeasureText(glyphs, paint);
+        return width + Math.Max(0, glyphs.Length - 1) * letterSpacing;
+    }
+
+    private static ushort[] GetGlyphs(SKFont font, string text)
+    {
+        var glyphCount = font.CountGlyphs(text);
+        if (glyphCount <= 0)
+            return Array.Empty<ushort>();
+
+        var glyphs = new ushort[glyphCount];
+        font.GetGlyphs(text, glyphs);
+        return glyphs;
+    }
+
+    private static float MeasureGlyph(SKFont font, SKPaint paint, ushort glyph)
+    {
+        Span<ushort> oneGlyph = stackalloc ushort[1];
+        oneGlyph[0] = glyph;
+        return font.MeasureText(oneGlyph, paint);
     }
 
     private SKTypeface LoadTypeface(TextSettings settings)
