@@ -27,6 +27,8 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
+CloseApplications=yes
+RestartApplications=no
 ; Подпись кода (указать при релизе):
 ; SignTool=signtool
 LicenseFile=LICENSE.txt
@@ -52,6 +54,76 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+function ExtractUninstallerPath(const UninstallString: String): String;
+var
+  S: String;
+  P: Integer;
+begin
+  S := Trim(UninstallString);
+  if (Length(S) > 0) and (S[1] = '"') then
+  begin
+    Delete(S, 1, 1);
+    P := Pos('"', S);
+    if P > 0 then
+      Result := Copy(S, 1, P - 1)
+    else
+      Result := S;
+  end
+  else
+  begin
+    P := Pos(' ', S);
+    if P > 0 then
+      Result := Copy(S, 1, P - 1)
+    else
+      Result := S;
+  end;
+end;
+
+function FindPreviousUninstaller(var Uninstaller: String): Boolean;
+var
+  Key: String;
+  Value: String;
+begin
+  Key := 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{8A4F2C1D-9E3B-4A5F-B7C2-NumTagStudio100}_is1';
+  Result := False;
+
+  if RegQueryStringValue(HKLM, Key, 'UninstallString', Value) then
+  begin
+    Uninstaller := ExtractUninstallerPath(Value);
+    Result := FileExists(Uninstaller);
+  end;
+
+  if (not Result) and RegQueryStringValue(HKCU, Key, 'UninstallString', Value) then
+  begin
+    Uninstaller := ExtractUninstallerPath(Value);
+    Result := FileExists(Uninstaller);
+  end;
+end;
+
+function RemovePreviousVersion(): Boolean;
+var
+  Uninstaller: String;
+  ResultCode: Integer;
+begin
+  Result := True;
+  if not FindPreviousUninstaller(Uninstaller) then
+    exit;
+
+  if not Exec(Uninstaller, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE,
+              ewWaitUntilTerminated, ResultCode) then
+  begin
+    MsgBox('Не удалось удалить предыдущую версию NumTag Studio.', mbError, MB_OK);
+    Result := False;
+    exit;
+  end;
+
+  if ResultCode <> 0 then
+  begin
+    MsgBox('Удаление предыдущей версии завершилось с ошибкой. Установка отменена.', mbError, MB_OK);
+    Result := False;
+  end;
+end;
+
 // Проверка версии .NET 8 Desktop Runtime
 function IsDotNet8Installed(): Boolean;
 var
@@ -64,7 +136,7 @@ end;
 
 function InitializeSetup(): Boolean;
 begin
-  Result := True;
+  Result := RemovePreviousVersion();
   // .NET 8 Desktop Runtime проверяется при первом запуске;
   // при необходимости добавьте загрузку в [Run] через https://dotnet.microsoft.com/download/dotnet/8.0
 end;
