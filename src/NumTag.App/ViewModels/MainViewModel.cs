@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Xml.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Win32;
 using NumTag.App.Export;
@@ -176,17 +177,25 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _logoOffsetX = "2";
     [ObservableProperty] private string _logoOffsetY = "2";
     [ObservableProperty] private string _logoOpacity = "1";
+    private double? _logoAspectRatio;
+    private bool _updatingLogoSize;
 
     partial void OnLogoWidthChanged(string value)
     {
-        if (!LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
+        if (_updatingLogoSize || !LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
         UpdateLogoHeightFromWidth(value);
     }
 
     partial void OnLogoHeightChanged(string value)
     {
-        if (!LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
+        if (_updatingLogoSize || !LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
         UpdateLogoWidthFromHeight(value);
+    }
+
+    partial void OnLogoKeepAspectRatioChanged(bool value)
+    {
+        if (value)
+            CaptureLogoAspectRatio();
     }
 
     // ==== Свойства: Поворот ====
@@ -354,6 +363,9 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         if (dlg.ShowDialog(_window) != true) return;
         LogoPath = dlg.FileName;
         SelectedLogoAnchor = "По центру";
+        LogoOffsetX = "0";
+        LogoOffsetY = "0";
+        CaptureLogoAspectRatio();
 
         // Сохраняем пропорции: высота = ширина × (h/w) исходного PNG
         try
@@ -366,7 +378,9 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
                     System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var w) && w > 0)
             {
-                LogoHeight = (w * aspect).ToString("0.##");
+                _updatingLogoSize = true;
+                try { LogoHeight = (w * aspect).ToString("0.##"); }
+                finally { _updatingLogoSize = false; }
             }
         }
         catch (Exception ex)
@@ -385,28 +399,50 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     private void UpdateLogoHeightFromWidth(string widthText)
     {
         if (!TryGetLogoAspect(out var aspect) || !double.TryParse(widthText.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var width) || width <= 0) return;
-        LogoHeight = (width * aspect).ToString("0.##");
+        _updatingLogoSize = true;
+        try { LogoHeight = (width * aspect).ToString("0.##"); }
+        finally { _updatingLogoSize = false; }
     }
 
     private void UpdateLogoWidthFromHeight(string heightText)
     {
         if (!TryGetLogoAspect(out var aspect) || aspect <= 0 || !double.TryParse(heightText.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var height) || height <= 0) return;
-        LogoWidth = (height / aspect).ToString("0.##");
+        _updatingLogoSize = true;
+        try { LogoWidth = (height / aspect).ToString("0.##"); }
+        finally { _updatingLogoSize = false; }
     }
 
     private bool TryGetLogoAspect(out double aspect)
     {
-        aspect = 0;
+        aspect = _logoAspectRatio ?? 0;
+        if (aspect > 0) return true;
         try
         {
-            if (!File.Exists(LogoPath) || Path.GetExtension(LogoPath).Equals(".svg", StringComparison.OrdinalIgnoreCase)) return false;
+            if (!File.Exists(LogoPath)) return false;
+            if (Path.GetExtension(LogoPath).Equals(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                var root = XDocument.Load(LogoPath).Root;
+                var viewBox = root?.Attribute("viewBox")?.Value?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                if (viewBox is { Length: 4 } && double.TryParse(viewBox[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var viewWidth) && double.TryParse(viewBox[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var viewHeight) && viewWidth > 0 && viewHeight > 0)
+                    aspect = viewHeight / viewWidth;
+                else if (root is not null && double.TryParse(StripSvgUnit(root.Attribute("width")?.Value), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var width) && double.TryParse(StripSvgUnit(root.Attribute("height")?.Value), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var height) && width > 0 && height > 0)
+                    aspect = height / width;
+                _logoAspectRatio = aspect > 0 ? aspect : null;
+                return aspect > 0;
+            }
             var bitmap = new System.Windows.Media.Imaging.BitmapImage(new Uri(LogoPath));
             if (bitmap.PixelWidth <= 0) return false;
             aspect = (double)bitmap.PixelHeight / bitmap.PixelWidth;
+            _logoAspectRatio = aspect;
             return aspect > 0;
         }
         catch { return false; }
     }
+
+    private void CaptureLogoAspectRatio() => _ = TryGetLogoAspect(out _);
+
+    private static string StripSvgUnit(string? value)
+        => string.IsNullOrWhiteSpace(value) ? string.Empty : new string(value.Trim().TakeWhile(c => char.IsDigit(c) || c is '.' or ',' or '-' or '+').ToArray()).Replace(',', '.');
 
     private void GenerateAndPreview()
     {
