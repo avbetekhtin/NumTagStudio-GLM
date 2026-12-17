@@ -9,12 +9,14 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        // Глобальный обработчик необработанных исключений (лог + crash-report)
+        // Глобальный обработчик необработанных исключений (лог + понятное сообщение)
         DispatcherUnhandledException += (s, args) =>
         {
-            Services.AppLogger.Error("Unhandled UI exception", args.Exception);
+            var ex = args.Exception.GetBaseException();
+            AppLogger.Error($"Unhandled UI exception: {ex.GetType().Name}", args.Exception);
             MessageBox.Show(
-                $"Произошла ошибка: {args.Exception.Message}\n\nПодробности в журнале приложения.",
+                $"Произошла ошибка: {ex.GetType().Name}\n\n{ex.Message}\n\n" +
+                $"Подробности в журнале:\n%LOCALAPPDATA%\\NumTagStudio\\logs",
                 "NumTag Studio", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };

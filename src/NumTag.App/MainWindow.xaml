@@ -131,12 +131,16 @@
                         <Label Content="Ширина × Высота, мм" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
                         <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
                                  Text="{Binding HoleDiameter, UpdateSourceTrigger=PropertyChanged}"/>
-                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
-                            <TextBox Style="{StaticResource MiniBox}" Width="*"
+                        <Grid Grid.Row="1" Grid.Column="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Style="{StaticResource MiniBox}"
                                      Text="{Binding HoleWidth, UpdateSourceTrigger=PropertyChanged}"/>
-                            <TextBox Style="{StaticResource MiniBox}" Width="*"
+                            <TextBox Grid.Column="1" Style="{StaticResource MiniBox}"
                                      Text="{Binding HoleHeight, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
+                        </Grid>
                     </Grid>
                     <Grid Margin="8,2,8,0">
                         <Grid.ColumnDefinitions>
