@@ -16,7 +16,6 @@
     </Window.InputBindings>
 
     <DockPanel>
-        <!-- Верхнее меню -->
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="Файл (_F)">
                 <MenuItem Header="Новый проект" InputGestureText="Ctrl+N" Command="{Binding NewProjectCommand}"/>
@@ -39,7 +38,6 @@
             </MenuItem>
         </Menu>
 
-        <!-- Строка состояния -->
         <StatusBar DockPanel.Dock="Bottom">
             <StatusBarItem>
                 <TextBlock Text="{Binding StatusText}"/>
@@ -48,178 +46,409 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="340"/>
+                <ColumnDefinition Width="300"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Панель свойств -->
-            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+            <!-- Панель параметров: компактные блоки -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Padding="2">
                 <StackPanel>
 
-                    <Expander Header="Форма" IsExpanded="True">
-                        <StackPanel Margin="8">
-                            <Label Content="Тип формы" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding ShapeKinds}" SelectedItem="{Binding SelectedShape}"/>
-                            <Label Content="Ширина, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding TagWidth, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Высота, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding TagHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                    <!-- ================= ФОРМА ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ФОРМА" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Ширина × Высота, мм" Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding TagWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding TagHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <ComboBox ItemsSource="{Binding ShapeKinds}" SelectedItem="{Binding SelectedShape}" Margin="8,2" FontSize="12"/>
 
-                            <Label Content="Углы" Style="{StaticResource TagLabel}" Margin="2,10,2,0"/>
-                            <ComboBox ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyle}"/>
-                            <Label Content="Размер угла, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding CornerSize, UpdateSourceTrigger=PropertyChanged}"/>
-                            <CheckBox Content="Индивидуальные углы" IsChecked="{Binding IndividualCorners}"/>
-                            <Label Content="Верхний правый" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyleTR}"/>
-                            <Label Content="Нижний правый" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyleBR}"/>
-                            <Label Content="Нижний левый" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyleBL}"/>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Угол: тип" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Размер угла, мм" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="12"
+                                  ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyle}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding CornerSize, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <CheckBox Content="Индивидуальные углы" IsChecked="{Binding IndividualCorners}" Margin="10,3"/>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Прав. верх." Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}" HorizontalAlignment="Center"/>
+                        <Label Content="Прав. низ" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}" HorizontalAlignment="Center"/>
+                        <Label Content="Лев. низ" Grid.Row="0" Grid.Column="2" Style="{StaticResource TagLabel}" HorizontalAlignment="Center"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="11"
+                                  ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyleTR}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="11"
+                                  ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyleBR}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="2" Margin="1" FontSize="11"
+                                  ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyleBL}"/>
+                    </Grid>
+
+                    <!-- ================= ОТВЕРСТИЕ ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ОТВЕРСТИЕ" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <ComboBox ItemsSource="{Binding HoleKinds}" SelectedItem="{Binding SelectedHoleKind}" Margin="8,2" FontSize="12"/>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Диаметр Ø / D, мм" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Ширина × Высота, мм" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding HoleDiameter, UpdateSourceTrigger=PropertyChanged}"/>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                            <TextBox Style="{StaticResource MiniBox}" Width="*"
+                                     Text="{Binding HoleWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox Style="{StaticResource MiniBox}" Width="*"
+                                     Text="{Binding HoleHeight, UpdateSourceTrigger=PropertyChanged}"/>
                         </StackPanel>
-                    </Expander>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Расположение" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Отступ от края, мм" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="12"
+                                  ItemsSource="{Binding HolePositions}" SelectedItem="{Binding SelectedHolePosition}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding HoleOffset, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Смещение X, мм (произв.)" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Смещение Y, мм (произв.)" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding HoleCustomX, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding HoleCustomY, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
 
-                    <Expander Header="Отверстие">
-                        <StackPanel Margin="8">
-                            <Label Content="Тип" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding HoleKinds}" SelectedItem="{Binding SelectedHoleKind}"/>
-                            <Label Content="Диаметр, мм (круглое)" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding HoleDiameter, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Ширина, мм (овал/щель)" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding HoleWidth, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Высота, мм (овал/щель)" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding HoleHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                    <!-- ================= ТЕКСТ ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ТЕКСТ" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <ComboBox ItemsSource="{Binding FontFamilies}" SelectedItem="{Binding SelectedFontFamily}"
+                              IsEditable="True" Margin="8,2" FontSize="12"/>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Размер, мм" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Ж" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}" HorizontalAlignment="Center"/>
+                        <Label Content="К" Grid.Row="0" Grid.Column="2" Style="{StaticResource TagLabel}" HorizontalAlignment="Center"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding FontSizeMm, UpdateSourceTrigger=PropertyChanged}"/>
+                        <ToggleButton Grid.Row="1" Grid.Column="1" Content="Ж" IsChecked="{Binding TextBold}" Width="30" Margin="1"/>
+                        <ToggleButton Grid.Row="1" Grid.Column="2" Content="К" IsChecked="{Binding TextItalic}" Width="30" Margin="1"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="По горизонтали" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="По вертикали" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="12"
+                                  ItemsSource="{Binding TextAlignments}" SelectedItem="{Binding SelectedTextAlignment}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="12"
+                                  ItemsSource="{Binding VerticalAlignments}" SelectedItem="{Binding SelectedVerticalAlignment}"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Межбуквенный, мм" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Автоподгонка" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}" HorizontalAlignment="Center"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding LetterSpacing, UpdateSourceTrigger=PropertyChanged}"/>
+                        <CheckBox Grid.Row="1" Grid.Column="1" IsChecked="{Binding TextAutoFit}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
 
-                            <Label Content="Расположение" Style="{StaticResource TagLabel}" Margin="2,10,2,0"/>
-                            <ComboBox ItemsSource="{Binding HolePositions}" SelectedItem="{Binding SelectedHolePosition}"/>
-                            <Label Content="Отступ от края, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding HoleOffset, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Смещение X, мм (произвольная)" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding HoleCustomX, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Смещение Y, мм (произвольная)" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding HoleCustomY, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                    </Expander>
+                    <!-- ================= НУМЕРАЦИЯ ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="НУМЕРАЦИЯ" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <TextBox Text="{Binding NumberTemplate, UpdateSourceTrigger=PropertyChanged}" Margin="8,2" Style="{StaticResource MiniBox}"
+                             ToolTip="Плейсхолдеры: {{number}}, {{row.Колонка}}, {{index}}, {{date}}, {{sheet}}"/>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Префикс" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Суффикс" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding NumberPrefix, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding NumberSuffix, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Старт" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Шаг" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Нули" Grid.Row="0" Grid.Column="2" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding StartNumber, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding NumberStep, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource MiniBox}"
+                                 Text="{Binding LeadingZeros, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Количество номерков" Style="{StaticResource TagLabel}"/>
+                        <TextBox Style="{StaticResource MiniBox}"
+                                 Text="{Binding TagCount, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
 
-                    <Expander Header="Текст">
-                        <StackPanel Margin="8">
-                            <Label Content="Шрифт" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding FontFamilies}"
-                                      SelectedItem="{Binding SelectedFontFamily}"
-                                      IsEditable="True"/>
-                            <Label Content="Размер, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding FontSizeMm, UpdateSourceTrigger=PropertyChanged}"/>
-                            <StackPanel Orientation="Horizontal">
-                                <ToggleButton Content="Ж" IsChecked="{Binding TextBold}" Width="34"/>
-                                <ToggleButton Content="К" IsChecked="{Binding TextItalic}" Width="34" Margin="4,0,0,0"/>
-                            </StackPanel>
-                            <Label Content="Выравнивание" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding TextAlignments}" SelectedItem="{Binding SelectedTextAlignment}"/>
-                            <Label Content="Вертикально" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding VerticalAlignments}" SelectedItem="{Binding SelectedVerticalAlignment}"/>
-                            <Label Content="Межбуквенный интервал, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding LetterSpacing, UpdateSourceTrigger=PropertyChanged}"/>
-                            <CheckBox Content="Автоподгонка размера" IsChecked="{Binding TextAutoFit}" Margin="2,8,2,2"/>
-                        </StackPanel>
-                    </Expander>
+                    <!-- ================= ЛОГОТИП ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ЛОГОТИП" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <DockPanel Margin="8,2,8,0">
+                        <Button DockPanel.Dock="Right" Content="..." Command="{Binding BrowseLogoCommand}" Width="30" Margin="1"/>
+                        <TextBox Style="{StaticResource MiniBox}" Text="{Binding LogoPath, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Ширина × Высота, мм" Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding LogoWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding LogoHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <ComboBox ItemsSource="{Binding LogoAnchors}" SelectedItem="{Binding SelectedLogoAnchor}" Margin="8,2" FontSize="12"/>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Смещ. X, мм" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Смещ. Y, мм" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Прозр." Grid.Row="0" Grid.Column="2" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding LogoOffsetX, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding LogoOffsetY, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource MiniBox}"
+                                 Text="{Binding LogoOpacity, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
 
-                    <Expander Header="Нумерация">
-                        <StackPanel Margin="8">
-                            <Label Content="Шаблон текста" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding NumberTemplate, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Префикс" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding NumberPrefix, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Суффикс" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding NumberSuffix, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Стартовый номер" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding StartNumber, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Шаг" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding NumberStep, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Ведущие нули (кол-во)" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding LeadingZeros, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Количество номерков" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding TagCount, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                    </Expander>
+                    <!-- ================= ПОВОРОТ ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ПОВОРОТ" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Угол, °" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Произвольный, °" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="12"
+                                  ItemsSource="{Binding RotationAngles}" SelectedItem="{Binding SelectedRotationAngle}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding RotationCustom, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
 
-                    <Expander Header="Логотип">
-                        <StackPanel Margin="8">
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="..." Command="{Binding BrowseLogoCommand}" Width="30"/>
-                                <TextBox Text="{Binding LogoPath, UpdateSourceTrigger=PropertyChanged}"/>
-                            </DockPanel>
-                            <Label Content="Ширина, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding LogoWidth, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Высота, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding LogoHeight, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Позиция" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding LogoAnchors}" SelectedItem="{Binding SelectedLogoAnchor}"/>
-                            <Label Content="Смещение X, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding LogoOffsetX, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Смещение Y, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding LogoOffsetY, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Прозрачность (0-1)" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding LogoOpacity, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                    </Expander>
+                    <!-- ================= ЛИСТ ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ЛИСТ" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Ширина × Высота, мм" Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding SheetWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding SheetHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Отступ (поля), мм" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Кол-во в строке" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding SheetMargin, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding CopiesPerRow, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Расстояние X, мм" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Расстояние Y, мм" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
+                                 Text="{Binding SpacingX, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
+                                 Text="{Binding SpacingY, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
 
-                    <Expander Header="Поворот">
-                        <StackPanel Margin="8">
-                            <Label Content="Угол" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding RotationAngles}" SelectedItem="{Binding SelectedRotationAngle}"/>
-                            <Label Content="Произвольный угол, °" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding RotationCustom, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                    </Expander>
+                    <!-- ================= ЦВЕТА ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ЦВЕТА" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Контур" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Номер" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="11"
+                                  ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedCutColor}" DisplayMemberPath="Name"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="11"
+                                  ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedTextColor}" DisplayMemberPath="Name"/>
+                    </Grid>
+                    <Grid Margin="8,2,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Label Content="Логотип" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                        <Label Content="Отверстие" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                        <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="11"
+                                  ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedLogoColor}" DisplayMemberPath="Name"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="11"
+                                  ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedHoleColor}" DisplayMemberPath="Name"/>
+                    </Grid>
 
-                    <Expander Header="Лист" IsExpanded="False">
-                        <StackPanel Margin="8">
-                            <Label Content="Ширина листа, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding SheetWidth, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Высота листа, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding SheetHeight, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Поля, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding SheetMargin, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Отступ X, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding SpacingX, UpdateSourceTrigger=PropertyChanged}"/>
-                            <Label Content="Отступ Y, мм" Style="{StaticResource TagLabel}"/>
-                            <TextBox Text="{Binding SpacingY, UpdateSourceTrigger=PropertyChanged}"/>
-                        </StackPanel>
-                    </Expander>
-
-                    <Expander Header="Цвета (слои)">
-                        <StackPanel Margin="8">
-                            <Label Content="Контур реза" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedCutColor}"
-                                      DisplayMemberPath="Name"/>
-                            <Label Content="Номер (текст)" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedTextColor}"
-                                      DisplayMemberPath="Name"/>
-                            <Label Content="Логотип" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedLogoColor}"
-                                      DisplayMemberPath="Name"/>
-                            <Label Content="Отверстие" Style="{StaticResource TagLabel}"/>
-                            <ComboBox ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedHoleColor}"
-                                      DisplayMemberPath="Name"/>
-                        </StackPanel>
-                    </Expander>
-
-                    <Expander Header="Данные">
-                        <StackPanel Margin="8">
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="..." Command="{Binding BrowseDataCommand}" Width="30"/>
-                                <TextBox Text="{Binding DataFilePath, UpdateSourceTrigger=PropertyChanged}"/>
-                            </DockPanel>
-                            <TextBlock Text="{Binding DataStatus}" Foreground="{DynamicResource Brush.Text.Secondary}"
-                                       TextWrapping="Wrap" Margin="4,6,4,2"/>
-                            <Button Content="Сгенерировать партию" Command="{Binding GenerateCommand}" Margin="0,8,0,0"/>
-                        </StackPanel>
-                    </Expander>
+                    <!-- ================= ДАННЫЕ ================= -->
+                    <Border Style="{StaticResource BlockHeader}">
+                        <TextBlock Text="ДАННЫЕ" Style="{StaticResource BlockHeaderText}"/>
+                    </Border>
+                    <DockPanel Margin="8,2,8,0">
+                        <Button DockPanel.Dock="Right" Content="..." Command="{Binding BrowseDataCommand}" Width="30" Margin="1"/>
+                        <TextBox Style="{StaticResource MiniBox}" Text="{Binding DataFilePath, UpdateSourceTrigger=PropertyChanged}"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding DataStatus}" Foreground="{DynamicResource Brush.Text.Secondary}"
+                               TextWrapping="Wrap" FontSize="11" Margin="8,4"/>
+                    <Button Content="Сгенерировать партию" Command="{Binding GenerateCommand}" Margin="8,6,8,10"/>
 
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Рабочая область: превью на всё пространство -->
+            <!-- Превью на всё пространство -->
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

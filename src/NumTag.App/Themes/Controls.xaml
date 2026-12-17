@@ -71,5 +71,32 @@
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="Margin" Value="2,4,2,0"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+
+    <!-- Компактное поле ввода для парных параметров (X/Y и т.п.) -->
+    <Style x:Key="MiniBox" TargetType="TextBox">
+        <Setter Property="Padding" Value="4,2"/>
+        <Setter Property="Margin" Value="1,1"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Panel.Border}"/>
+        <Setter Property="Background" Value="{DynamicResource Brush.Panel.Background}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}"/>
+    </Style>
+
+    <!-- Заголовок блока параметров -->
+    <Style x:Key="BlockHeader" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Brush.Toolbar.Background}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Toolbar.Border}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,1"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Margin" Value="0,6,0,2"/>
+    </Style>
+
+    <Style x:Key="BlockHeaderText" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}"/>
     </Style>
 </ResourceDictionary>

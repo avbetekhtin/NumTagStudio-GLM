@@ -179,6 +179,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _sheetHeight = "297";
     [ObservableProperty] private string _sheetMargin = "10";
     [ObservableProperty] private string _spacingX = "3";
+    [ObservableProperty] private string _copiesPerRow = "0";
     [ObservableProperty] private string _spacingY = "3";
 
     // ==== Свойства: Цвета ====
@@ -557,6 +558,11 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         _project.Sheet.MarginMm = Parse(SheetMargin, 10);
         _project.Layout.SpacingX = Parse(SpacingX, 3);
         _project.Layout.SpacingY = Parse(SpacingY, 3);
+
+        // Кол-во в строке (0 = авто по ширине листа)
+        var perRow = (int)Parse(CopiesPerRow, 0);
+        _project.Layout.UseCopiesPerRow = perRow > 0;
+        _project.Layout.CopiesPerRow = perRow;
 
         // Цвета слоёв
         SetLayerColor(LayerKind.Cut, SelectedCutColor.Hex);

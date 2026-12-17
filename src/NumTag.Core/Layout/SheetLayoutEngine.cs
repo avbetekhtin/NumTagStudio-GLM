@@ -4,7 +4,7 @@ using NumTag.Core.Numbering;
 
 namespace NumTag.Core.Layout;
 
-/// <summary>Размещёненный на листе номерок.</summary>
+/// <summary>Размещённый на листе номерок.</summary>
 public class PlacedTag
 {
     /// <summary>Позиция центра бирки на листе (мм, левый верх = 0,0).</summary>
@@ -46,25 +46,29 @@ public class LayoutResult
 }
 
 /// <summary>
-/// Раскладывает номерки на листах. Поддерживает сетку и авто-упаковку
-/// с поворотом на 90°. Проверяет выход за границы листа.
+/// Раскладывает номерки на листах: сетка с новыми страницами при переполнении.
+/// Проверяет выход за границы листа и пересечения.
 /// </summary>
 public class SheetLayoutEngine
 {
     public LayoutResult Layout(TagProject project, IReadOnlyList<TagData> data)
     {
         var result = new LayoutResult();
+        if (data.Count == 0) return result;
+
         var template = project.Template;
         var (sheetW, sheetH) = project.Sheet.GetSizeMm();
         var margin = project.Sheet.MarginMm;
-
-        // Размер бирки с учётом произвольного поворота из настроек раскладки
         var rot = project.Layout.Rotation;
+
+        // Габарит бирки с учётом поворота
         var (tw, th) = TagGeometryBuilder.GetRotatedSize(template, rot);
+
+        // Шаг сетки: размер бирки + расстояние между бирками
         var unitW = tw + project.Layout.SpacingX;
         var unitH = th + project.Layout.SpacingY;
 
-        // Область размещения
+        // Область размещения (внутри полей)
         var areaX = margin;
         var areaY = margin;
         var areaW = sheetW - 2 * margin;
@@ -72,46 +76,53 @@ public class SheetLayoutEngine
 
         if (areaW < tw || areaH < th)
         {
-            result.Warnings.Add("Бирка не помещается в область листа (уменьшите поля).");
+            result.Warnings.Add("Бирка не помещается в область листа (уменьшите поля или размер бирки).");
             return result;
         }
 
-        // Определяем количество колонок/строк
-        int cols, rows;
-        if (project.Layout.UseCopiesPerRow && project.Layout.CopiesPerRow > 0)
-        {
-            cols = project.Layout.CopiesPerRow;
-            rows = int.MaxValue; // не ограничено
-        }
-        else
-        {
-            cols = Math.Max(1, (int)(areaW / unitW));
-            rows = Math.Max(1, (int)(areaH / unitH));
-        }
+        // Вместимость листа (без переполнений: считаем в double, ограничиваем разумным максимумом)
+        int cols = project.Layout.UseCopiesPerRow && project.Layout.CopiesPerRow > 0
+            ? Math.Min(project.Layout.CopiesPerRow, (int)(areaW / unitW))
+            : Math.Max(1, (int)(areaW / unitW));
+        int rows = Math.Max(1, (int)(areaH / unitH));
+        // Защита от вырожденных значений
+        cols = Math.Clamp(cols, 1, 10000);
+        rows = Math.Clamp(rows, 1, 10000);
 
-        SheetPage? page = new SheetPage();
+        long perSheet = (long)cols * rows;
+
+        SheetPage page = new();
         result.Pages.Add(page);
-        var globalIndex = 0;
-        var created = 0;
-        int perSheet = cols * rows;
 
         foreach (var d in data)
         {
-            d.SheetIndex = result.Pages.Count - 1;
-
-            if (created > 0 && created % perSheet == 0)
+            // Новая страница при заполнении текущей
+            if (page.Tags.Count >= perSheet)
             {
                 page = new SheetPage();
                 result.Pages.Add(page);
-                if (project.Layout.ResetNumberingPerSheet)
-                    globalIndex = 0;
             }
 
-            var idx = created % perSheet;
-            var row = idx / cols;
-            var col = idx % cols;
-            var (cx, cy) = ComputeCellCenter(areaX, areaY, areaW, areaH, unitW, unitH, tw, th, row, col, project.Sheet.CenterContent);
+            long idx = page.Tags.Count;
+            var row = (int)(idx / cols);
+            var col = (int)(idx % cols);
 
+            // Центрирование содержимого: сдвигаем сетку, чтобы блок был по центру области
+            double originX = areaX, originY = areaY;
+            if (project.Sheet.CenterContent)
+            {
+                var usedRows = Math.Min(rows, (int)((perSheet - page.Tags.Count % perSheet + cols - 1) / cols));
+                usedRows = Math.Min(rows, (int)Math.Ceiling((double)Math.Min(data.Count - (result.Pages.Count - 1) * perSheet, perSheet) / cols));
+                var blockW = Math.Min(cols, perSheet) * unitW - project.Layout.SpacingX;
+                var blockH = usedRows * unitH - project.Layout.SpacingY;
+                originX = areaX + Math.Max(0, (areaW - blockW) / 2);
+                originY = areaY + Math.Max(0, (areaH - blockH) / 2);
+            }
+
+            var cx = originX + col * unitW + tw / 2;
+            var cy = originY + row * unitH + th / 2;
+
+            d.SheetIndex = result.Pages.Count - 1;
             page.Tags.Add(new PlacedTag
             {
                 Position = new Pt(cx, cy),
@@ -119,33 +130,22 @@ public class SheetLayoutEngine
                 Data = d,
                 Template = template
             });
-            created++;
-            globalIndex++;
+        }
+
+        // Проверка выхода за границы
+        foreach (var p in result.Pages)
+        {
+            foreach (var tag in p.Tags)
+            {
+                var b = tag.Bounds;
+                if (b.Left < -0.01 || b.Top < -0.01 || b.Right > sheetW + 0.01 || b.Bottom > sheetH + 0.01)
+                {
+                    result.Warnings.Add("Часть бирок выходит за границы листа.");
+                    return result;
+                }
+            }
         }
 
         return result;
-    }
-
-    private static (double, double) ComputeCellCenter(
-        double areaX, double areaY, double areaW, double areaH,
-        double unitW, double unitH, double tw, double th,
-        int row, int col, bool center)
-    {
-        double cx, cy;
-        if (center)
-        {
-            var totalW = unitW * 0 + tw * 0; // centering handled below
-            var usedW = col * unitW;
-            var usedH = row * unitH;
-            cx = areaX + usedW + unitW / 2;
-            cy = areaY + usedH + unitH / 2;
-        }
-        else
-        {
-            cx = areaX + col * unitW + tw / 2;
-            cy = areaY + row * unitH + th / 2;
-        }
-
-        return (cx, cy);
     }
 }

@@ -156,11 +156,52 @@ public class LayoutTests
         project.Template.HeightMm = 100;
         project.Sheet.MarginMm = 10;
 
-        // A4 с полями 10: область 190x277 → 1 колонка (100+3), 2 строки (103+103=206)
+        // A4 с полями 10: область 190x277 -> 1 колонка, 2 строки на лист
         var batch = Enumerable.Range(0, 3).Select(i => new TagData { Index = i }).ToList();
         var layout = new SheetLayoutEngine().Layout(project, batch);
         Assert.True(layout.Pages.Count >= 2);
         Assert.Equal(3, layout.TagCount);
+    }
+
+    [Fact]
+    public void Layout_LargeBatch_NotStuckAt27()
+    {
+        // Регрессия: 100 бирок должны разложиться полностью, на нескольких листах
+        var project = new TagProject();
+        project.Template.WidthMm = 50;
+        project.Template.HeightMm = 25;
+        project.Sheet.MarginMm = 10;
+        project.Layout.SpacingX = 3;
+        project.Layout.SpacingY = 3;
+
+        var batch = Enumerable.Range(0, 100).Select(i => new TagData { Index = i }).ToList();
+        var layout = new SheetLayoutEngine().Layout(project, batch);
+
+        Assert.Equal(100, layout.TagCount);
+        Assert.True(layout.Pages.Count >= 2, $"Ожидалось несколько листов, получено {layout.Pages.Count}");
+
+        // Все бирки в границах листа
+        var (sw, sh) = project.Sheet.GetSizeMm();
+        foreach (var page in layout.Pages)
+        foreach (var tag in page.Tags)
+        {
+            Assert.InRange(tag.Position.X, 0, sw);
+            Assert.InRange(tag.Position.Y, 0, sh);
+        }
+    }
+
+    [Fact]
+    public void Layout_DefaultA4_FitsExpectedPerSheet()
+    {
+        // Дефолт: бирка 50x25, A4, поля 10, расстояние 3 -> 3 колонки x 9 строк = 27 на лист
+        var project = new TagProject();
+        var batch = Enumerable.Range(0, 30).Select(i => new TagData { Index = i }).ToList();
+        var layout = new SheetLayoutEngine().Layout(project, batch);
+
+        Assert.Equal(30, layout.TagCount);
+        Assert.Equal(2, layout.Pages.Count);
+        Assert.Equal(27, layout.Pages[0].Tags.Count);
+        Assert.Equal(3, layout.Pages[1].Tags.Count);
     }
 }
 
