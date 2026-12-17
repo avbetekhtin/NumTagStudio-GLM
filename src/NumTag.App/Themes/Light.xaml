@@ -1,0 +1,14 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Светлая тема: базовые цвета -->
+    <SolidColorBrush x:Key="Brush.Window.Background" Color="#FAFAFA"/>
+    <SolidColorBrush x:Key="Brush.Panel.Background" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="Brush.Panel.Border" Color="#DDDDDD"/>
+    <SolidColorBrush x:Key="Brush.Text.Primary" Color="#1A1A1A"/>
+    <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#666666"/>
+    <SolidColorBrush x:Key="Brush.Accent" Color="#1E5AFF"/>
+    <SolidColorBrush x:Key="Brush.Accent.Secondary" Color="#FF8A00"/>
+    <SolidColorBrush x:Key="Brush.Button.Hover" Color="#E8F0FF"/>
+    <SolidColorBrush x:Key="Brush.Toolbar.Background" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="Brush.Toolbar.Border" Color="#CCCCCC"/>
+</ResourceDictionary>

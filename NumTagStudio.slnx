@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NumTag.App/NumTag.App.csproj" />
+    <Project Path="src/NumTag.Core/NumTag.Core.csproj" />
+    <Project Path="src/NumTag.LicenseGen/NumTag.LicenseGen.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NumTag.Core.Tests/NumTag.Core.Tests.csproj" />
+  </Folder>
+</Solution>

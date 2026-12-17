@@ -1,0 +1,10 @@
+{
+  "LicenseId": "LIC-TEST-001",
+  "CustomerName": "\u0422\u0435\u0441\u0442\u043E\u0432\u044B\u0439 \u041A\u043B\u0438\u0435\u043D\u0442",
+  "Email": "test@example.com",
+  "ExpiresUtc": "2027-12-31T00:00:00Z",
+  "HardwareFingerprint": "TESTFP",
+  "ActivationCount": 1,
+  "MaxActivations": 3,
+  "Signature": "CCrJyjEx5Wv1ScdbvenoRHlvynzvyRvu/M10K6TMjfTTNlFM0h9JzXjXf09PLeDB2pRtyjz\u002Bce/zUYnomirHAQ=="
+}

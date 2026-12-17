@@ -1,0 +1,9 @@
+{
+  "licenseId": "LIC-TEST-001",
+  "customerName": "Тестовый Клиент",
+  "email": "test@example.com",
+  "expiresUtc": "2027-12-31T00:00:00Z",
+  "hardwareFingerprint": "TESTFP",
+  "activationCount": 1,
+  "maxActivations": 3
+}

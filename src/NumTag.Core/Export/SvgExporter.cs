@@ -1,0 +1,77 @@
+using System.Text;
+using NumTag.Core.Document;
+using NumTag.Core.Geometry;
+
+namespace NumTag.Core.Export;
+
+/// <summary>
+/// Экспорт в SVG. Мм -> SVG user units, Y инвертируется (SVG Y вниз).
+/// Слои — отдельные <g> с именами (совместимо с Illustrator/Inkscape).
+/// </summary>
+public class SvgExporter
+{
+    public void Export(List<ExportPage> pages, string path, double sheetWidthMm, double sheetHeightMm)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(sheetHeightMm)}mm\" " +
+                      $"viewBox=\"0 0 {Fmt(sheetWidthMm)} {Fmt(sheetHeightMm)}\">");
+
+        for (var i = 0; i < pages.Count; i++)
+        {
+            if (i > 0)
+                sb.AppendLine($"  <!-- Лист {i + 1} -->");
+
+            var page = pages[i];
+            foreach (var group in page.Paths.GroupBy(p => p.LayerName))
+            {
+                sb.AppendLine($"  <g id=\"{Escape(group.Key)}\" data-layer=\"{Escape(group.Key)}\">");
+                foreach (var p in group)
+                {
+                    sb.Append("    ");
+                    sb.AppendLine(BuildPath(p));
+                }
+                sb.AppendLine("  </g>");
+            }
+
+            foreach (var t in page.Texts)
+            {
+                sb.AppendLine($"  <text x=\"{Fmt(t.Position.X)}\" y=\"{Fmt(t.Position.Y)}\" " +
+                              $"font-size=\"{Fmt(t.SizeMm)}\" font-family=\"{Escape(t.FontFamily)}\" " +
+                              $"fill=\"{t.ColorHex}\" data-layer=\"{Escape(t.LayerName)}\">{Escape(t.Content)}</text>");
+            }
+        }
+
+        sb.AppendLine("</svg>");
+        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+    }
+
+    private static string BuildPath(ExportPath p)
+    {
+        var sb = new StringBuilder();
+        sb.Append($"<path d=\"M {Fmt(p.Path.Start.X)} {Fmt(p.Path.Start.Y)} ");
+        foreach (var seg in p.Path.Segments)
+        {
+            if (seg.IsLine)
+            {
+                sb.Append($"L {Fmt(seg.P2.X)} {Fmt(seg.P2.Y)} ");
+            }
+            else
+            {
+                sb.Append($"C {Fmt(seg.C1!.Value.X)} {Fmt(seg.C1.Value.Y)} {Fmt(seg.C2!.Value.X)} {Fmt(seg.C2.Value.Y)} {Fmt(seg.P2.X)} {Fmt(seg.P2.Y)} ");
+            }
+        }
+
+        if (p.Path.IsClosed) sb.Append("Z ");
+        sb.Append($"\" stroke=\"{p.LayerColorHex}\" fill=\"none\" stroke-width=\"0.25\" />");
+        return sb.ToString();
+    }
+
+    private static string Fmt(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Escape(string s) => s
+        .Replace("&", "&amp;")
+        .Replace("<", "&lt;")
+        .Replace(">", "&gt;")
+        .Replace("\"", "&quot;");
+}

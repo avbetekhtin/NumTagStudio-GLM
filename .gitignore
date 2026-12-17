@@ -1,0 +1,23 @@
+# Build artifacts
+bin/
+obj/
+publish/
+dist/
+installer/installer_output/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+
+# NLog
+*.log
+
+# Test
+TestResults/
+
+# Секреты и ключи подписи лицензий
+test_licenses/private.key
+*.key
+!*.key.txt
