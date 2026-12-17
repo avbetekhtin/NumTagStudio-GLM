@@ -498,14 +498,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <ToolBarTray Grid.Row="0">
-                    <ToolBar>
-                        <Button Content="Экспорт..." Command="{Binding ExportCommand}" FontWeight="Bold"/>
-                        <Separator/>
-                        <Button Content="Отменить" Command="{Binding UndoCommand}"/>
-                        <Button Content="Повторить" Command="{Binding RedoCommand}"/>
-                    </ToolBar>
-                </ToolBarTray>
+                <Border Grid.Row="0" Height="0"/>
 
                 <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1" Margin="4" ClipToBounds="True">
                     <Grid ClipToBounds="True">
