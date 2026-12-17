@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Windows.Media;
 using SkiaSharp;
 using NumTag.Core.Document;
 using NumTag.Core.Geometry;
@@ -10,17 +8,15 @@ using System.IO;
 namespace NumTag.App.Rendering;
 
 /// <summary>
-/// SkiaSharp-рендерер бирок. Рисует векторные пути, текст и логотипы.
-/// Координаты: мм, Y вниз. МАСШТАБ 1:1 при 72 DPI базовой настройки.
+/// SkiaSharp-рендерер бирок. Все координаты — в мм:
+/// превью листа задаёт canvas.Scale(px/мм) один раз,
+/// рендерер работает целиком в миллиметрах.
 /// </summary>
 public class SkiaTagRenderer
 {
-    /// <summary>DPI превью.</summary>
-    public const float RenderDpi = 96f;
-
     private const float MmToPx = 96f / 25.4f;
 
-    /// <summary>Рендерит один номерок в растровое превью.</summary>
+    /// <summary>Рендерит один номерок в растровое превью (px = 96 DPI).</summary>
     public SKBitmap RenderTag(TagTemplate template, TagData data, TagProject? project = null)
     {
         var w = (float)template.WidthMm * MmToPx + 20;
@@ -30,19 +26,23 @@ public class SkiaTagRenderer
         canvas.Clear(SKColors.White);
         // Смещение бирки внутрь на 10 px отступа
         canvas.Translate(10, 10);
+        canvas.Scale(MmToPx); // далее — мм
         DrawTagOnCanvas(canvas, template, data, project);
         return bmp;
     }
 
-    /// <summary>Рисует бирку в координатах центра (cx, cy) с поворотом.</summary>
+    /// <summary>
+    /// Рисует бирку в координатах листа (ММ!). Canvas должен быть
+    /// предварительно отмасштабирован (px/мм) вызывающим кодом.
+    /// </summary>
     public void DrawTagAt(SKCanvas canvas, TagTemplate template, TagData data, TagProject project,
         double cxMm, double cyMm, double rotationDeg)
     {
         using var _ = new SKAutoCanvasRestore(canvas);
-        canvas.Translate((float)(cxMm * MmToPx), (float)(cyMm * MmToPx));
+        canvas.Translate((float)cxMm, (float)cyMm);
         if (Math.Abs(rotationDeg) > 0.01)
             canvas.RotateDegrees((float)rotationDeg);
-        canvas.Translate(-(float)(template.WidthMm / 2 * MmToPx), -(float)(template.HeightMm / 2 * MmToPx));
+        canvas.Translate(-(float)(template.WidthMm / 2), -(float)(template.HeightMm / 2));
         DrawTagOnCanvas(canvas, template, data, project);
     }
 
@@ -62,7 +62,7 @@ public class SkiaTagRenderer
             var paint = new SKPaint
             {
                 Style = SKPaintStyle.Stroke,
-                StrokeWidth = 1.5f,
+                StrokeWidth = 0.25f,
                 Color = ParseColor(cutLayer?.ColorHex, SKColors.Red)
             };
             canvas.DrawPath(outlinePath, paint);
@@ -75,7 +75,7 @@ public class SkiaTagRenderer
             var paint = new SKPaint
             {
                 Style = SKPaintStyle.Stroke,
-                StrokeWidth = 1.5f,
+                StrokeWidth = 0.25f,
                 Color = ParseColor(holeLayer?.ColorHex, SKColors.Green)
             };
             canvas.DrawPath(holePath, paint);
@@ -97,12 +97,11 @@ public class SkiaTagRenderer
                 if (bmp != null)
                 {
                     ComputeLogoRect(template, out var x, out var y);
-                    var alpha = (byte)(template.Logo.Opacity * 255);
-                    using var paint = new SKPaint { Color = new SKColor(255, 255, 255, alpha) };
+                    using var paint = new SKPaint { Color = new SKColor(255, 255, 255, (byte)(template.Logo.Opacity * 255)) };
                     canvas.DrawBitmap(bmp, new SKRect(
-                        (float)(x * MmToPx), (float)(y * MmToPx),
-                        (float)((x + template.Logo.WidthMm) * MmToPx),
-                        (float)((y + template.Logo.HeightMm) * MmToPx)));
+                        (float)x, (float)y,
+                        (float)(x + template.Logo.WidthMm),
+                        (float)(y + template.Logo.HeightMm)));
                 }
             }
             catch (Exception ex)
@@ -112,7 +111,7 @@ public class SkiaTagRenderer
         }
     }
 
-    /// <summary>Прямоугольник логотипа в локальных координатах бирки.</summary>
+    /// <summary>Прямоугольник логотипа в локальных координатах бирки (мм).</summary>
     private LogoAnchor ComputeLogoRect(TagTemplate t, out double x, out double y)
     {
         var (lw, lh) = (t.Logo.WidthMm, t.Logo.HeightMm);
@@ -137,62 +136,40 @@ public class SkiaTagRenderer
     {
         var settings = template.Text;
         using var typeface = LoadTypeface(settings);
-        using var font = new SKFont(typeface, (float)settings.SizeMm * MmToPx);
-        var paint = new SKPaint
+        using var font = new SKFont(typeface, (float)settings.SizeMm);
+        using var paint = new SKPaint
         {
             Color = color,
             IsAntialias = true
         };
 
         var area = TagGeometryBuilder.GetTextArea(template);
-        double x, y;
-        switch (settings.Align)
-        {
-            case TextAlignment.Left:
-                x = area.Left;
-                break;
-            case TextAlignment.Right:
-                x = area.Right;
-                break;
-            default:
-                x = area.Center.X;
-                break;
-        }
-
         var lines = text.Split('\n');
-        var lineH = settings.SizeMm * settings.LineSpacing * MmToPx;
-        var totalH = lineH * lines.Length;
-        double startY;
-        switch (settings.VAlign)
+        var lineH = settings.SizeMm * settings.LineSpacing;
+        double startY = settings.VAlign switch
         {
-            case TextVerticalAlign.Top:
-                startY = area.Top;
-                break;
-            case TextVerticalAlign.Bottom:
-                startY = area.Bottom - totalH;
-                break;
-            default:
-                startY = area.Center.Y - totalH / 2;
-                break;
-        }
+            TextVerticalAlign.Top => area.Top,
+            TextVerticalAlign.Bottom => area.Bottom - lineH * lines.Length,
+            _ => area.Center.Y - lineH * lines.Length / 2
+        };
 
-        var textWidth = MeasureTextWidth(text, settings) * MmToPx;
-        if (settings.AutoFit && textWidth > area.Width * MmToPx)
+        var textWidth = MeasureTextWidth(text, settings);
+        if (settings.AutoFit && textWidth > area.Width)
         {
-            var scale = area.Width * MmToPx / textWidth;
-            font.Size = (float)(font.Size * scale);
+            var scaleFactor = area.Width / textWidth;
+            font.Size = (float)(font.Size * scaleFactor);
         }
 
         for (var i = 0; i < lines.Length; i++)
         {
-            var lineY = startY + lineH * i + settings.SizeMm * MmToPx * 0.8;
+            var lineY = startY + lineH * i + settings.SizeMm * 0.8;
             var lineX = settings.Align switch
             {
-                TextAlignment.Left => x * MmToPx,
-                TextAlignment.Right => x * MmToPx - MeasureTextWidth(lines[i], settings) * MmToPx,
-                _ => x * MmToPx - MeasureTextWidth(lines[i], settings) * MmToPx / 2
+                TextAlignment.Left => area.Left,
+                TextAlignment.Right => area.Left + area.Width - MeasureTextWidth(lines[i], settings),
+                _ => area.Center.X - MeasureTextWidth(lines[i], settings) / 2
             };
-            canvas.DrawText(lines[i], (float)lineX, (float)(lineY * MmToPx), font, paint);
+            canvas.DrawText(lines[i], (float)lineX, (float)lineY, font, paint);
         }
     }
 
@@ -203,10 +180,10 @@ public class SkiaTagRenderer
         for (var i = 0; i < text.Length; i++) glyphs[i] = text[i];
 
         using var typeface = LoadTypeface(settings);
-        using var font = new SKFont(typeface, (float)settings.SizeMm * MmToPx);
+        using var font = new SKFont(typeface, (float)settings.SizeMm);
         using var paint = new SKPaint();
         var w = font.MeasureText(glyphs, paint);
-        return w / MmToPx;
+        return w;
     }
 
     private SKTypeface LoadTypeface(TextSettings settings)
@@ -230,19 +207,19 @@ public class SkiaTagRenderer
     private static SKPath ToSkiaPath(VectorPath path)
     {
         var sk = new SKPath();
-        sk.MoveTo((float)(path.Start.X * MmToPx), (float)(path.Start.Y * MmToPx));
+        sk.MoveTo((float)path.Start.X, (float)path.Start.Y);
         foreach (var seg in path.Segments)
         {
             if (seg.IsLine)
             {
-                sk.LineTo((float)(seg.P2.X * MmToPx), (float)(seg.P2.Y * MmToPx));
+                sk.LineTo((float)seg.P2.X, (float)seg.P2.Y);
             }
             else
             {
                 sk.CubicTo(
-                    (float)(seg.C1!.Value.X * MmToPx), (float)(seg.C1.Value.Y * MmToPx),
-                    (float)(seg.C2!.Value.X * MmToPx), (float)(seg.C2.Value.Y * MmToPx),
-                    (float)(seg.P2.X * MmToPx), (float)(seg.P2.Y * MmToPx));
+                    (float)seg.C1!.Value.X, (float)seg.C1.Value.Y,
+                    (float)seg.C2!.Value.X, (float)seg.C2.Value.Y,
+                    (float)seg.P2.X, (float)seg.P2.Y);
             }
         }
         if (path.IsClosed)

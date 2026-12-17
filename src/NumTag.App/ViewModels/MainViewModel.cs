@@ -726,10 +726,9 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public void RefreshPreview()
     {
         ApplyUiToProject();
-        if (_batch.Count == 0)
-            _batch = BatchGenerator.Generate(_project);
-        if (_layout == null || _layout.Pages.Count == 0)
-            _layout = new SheetLayoutEngine().Layout(_project, _batch);
+        // Раскладка всегда пересчитывается: параметры могли измениться
+        _batch = BatchGenerator.Generate(_project, TryLoadDataTable());
+        _layout = new SheetLayoutEngine().Layout(_project, _batch);
 
         try
         {
@@ -740,6 +739,14 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         {
             AppLogger.Error("Preview failed", ex);
         }
+    }
+
+    /// <summary>Загружает таблицу данных, если путь задан и файл читается.</summary>
+    private NumTag.Core.Data.DataTable? TryLoadDataTable()
+    {
+        if (!File.Exists(DataFilePath)) return null;
+        try { return NumTag.Core.Data.DataSourceFactory.Create(DataFilePath).Load(); }
+        catch { return null; }
     }
 
     private SKBitmap RenderSheetPreview(TagProject project, LayoutResult layout)
