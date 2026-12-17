@@ -21,7 +21,7 @@
             <StackPanel>
                 <TextBlock Text="Экспорт" FontWeight="Bold" Margin="0,0,0,6" Foreground="{DynamicResource Brush.Text.Primary}"/>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
-                           Text="SVG, PDF, DXF, EPS, AI (PDF-совместимый), DWG (через ODA File Converter; без него — DXF)."/>
+                           Text="SVG — векторный экспорт контура, текста и логотипа."/>
                 <TextBlock Text="Поддержка" FontWeight="Bold" Margin="0,12,0,6" Foreground="{DynamicResource Brush.Text.Primary}"/>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
                            Text="E-mail: support@numtag.example&#x0a;Логи: %LOCALAPPDATA%\NumTagStudio\logs"/>
