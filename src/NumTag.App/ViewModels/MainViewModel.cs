@@ -422,7 +422,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             if (Path.GetExtension(LogoPath).Equals(".svg", StringComparison.OrdinalIgnoreCase))
             {
                 var root = XDocument.Load(LogoPath).Root;
-                var viewBox = root?.Attribute("viewBox")?.Value?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                var viewBox = root?.Attribute("viewBox")?.Value?.Split(new[] { ' ', '\t', '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries);
                 if (viewBox is { Length: 4 } && double.TryParse(viewBox[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var viewWidth) && double.TryParse(viewBox[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var viewHeight) && viewWidth > 0 && viewHeight > 0)
                     aspect = viewHeight / viewWidth;
                 else if (root is not null && double.TryParse(StripSvgUnit(root.Attribute("width")?.Value), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var width) && double.TryParse(StripSvgUnit(root.Attribute("height")?.Value), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var height) && width > 0 && height > 0)
