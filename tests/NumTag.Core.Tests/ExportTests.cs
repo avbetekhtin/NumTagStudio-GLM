@@ -50,6 +50,43 @@ public class ExportTests : IDisposable
         Assert.True(paths.Count >= tag_count(pages));
     }
 
+    [Fact]
+    public void SvgExport_ContainsTextElement()
+    {
+        // Регрессия 1.0.5: текст (номер) должен попадать в экспорт
+        var project = new TagProject();
+        var batch = Enumerable.Range(0, 3).Select(i => new TagData { Index = i }).ToList();
+        var layout = new SheetLayoutEngine().Layout(project, batch);
+        var pages = SheetGeometryBuilder.Build(project, layout, new ExportOptions());
+        var path = Path.Combine(_dir, "text.svg");
+        new SvgExporter().Export(pages, path, 210, 297);
+
+        var content = File.ReadAllText(path);
+        Assert.Contains("<text", content);
+        Assert.Contains("text-anchor", content); // выравнивание текста
+    }
+
+    [Fact]
+    public void SvgExport_ContainsLogoWhenSet()
+    {
+        // Регрессия 1.0.5: логотип должен попадать в экспорт
+        var project = new TagProject();
+        var png = Path.Combine(_dir, "logo.png");
+        // Минимальный валидный PNG 1x1
+        File.WriteAllBytes(png, Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjy9QgAAAABJRU5ErkJggg=="));
+
+        project.Template.Logo.SourcePath = png;
+        var batch = Enumerable.Range(0, 1).Select(i => new TagData { Index = i }).ToList();
+        var layout = new SheetLayoutEngine().Layout(project, batch);
+        var pages = SheetGeometryBuilder.Build(project, layout, new ExportOptions());
+        var path = Path.Combine(_dir, "logo.svg");
+        new SvgExporter().Export(pages, path, 210, 297);
+
+        var content = File.ReadAllText(path);
+        Assert.Contains("<image", content);
+    }
+
     private static int tag_count(List<ExportPage> pages) => pages.Sum(p => p.Paths.Count);
 
     [Fact]

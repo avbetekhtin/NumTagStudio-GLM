@@ -1,3 +1,4 @@
+using System.IO;
 using NumTag.Core.Export;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -68,14 +69,61 @@ public class PdfExporter
 
         foreach (var t in page.Texts)
         {
-            using var typeface = SKTypeface.FromFamilyName(t.FontFamily) ?? SKTypeface.Default;
+            using var typeface = LoadTypeface(t.FontFamily, t.Bold, t.Italic);
             using var font = new SKFont(typeface, (float)(t.SizeMm * mmToPx));
             using var paint = new SKPaint
             {
                 Color = SKColor.TryParse(t.ColorHex, out var c) ? c : SKColors.Black,
                 IsAntialias = true
             };
-            canvas.DrawText(t.Content, (float)(t.Position.X * mmToPx), (float)(t.Position.Y * mmToPx), font, paint);
+
+            // Горизонтальное выравнивание: сдвигаем x на ширину строки
+            var glyphs = new ushort[t.Content.Length];
+            for (var i = 0; i < t.Content.Length; i++) glyphs[i] = t.Content[i];
+            var textWidth = font.MeasureText(glyphs, paint);
+            var x = t.Align switch
+            {
+                NumTag.Core.Document.TextAlignment.Left => (float)(t.Position.X * mmToPx),
+                NumTag.Core.Document.TextAlignment.Right => (float)(t.Position.X * mmToPx) - textWidth,
+                _ => (float)(t.Position.X * mmToPx) - textWidth / 2
+            };
+
+            var cx = (float)(t.Position.X * mmToPx);
+            var cy = (float)(t.Position.Y * mmToPx);
+            if (Math.Abs(t.RotationDeg) > 0.01)
+            {
+                canvas.Save();
+                canvas.RotateDegrees((float)t.RotationDeg, cx, cy);
+            }
+            canvas.DrawText(t.Content, x, (float)(t.Position.Y * mmToPx), font, paint);
+            if (Math.Abs(t.RotationDeg) > 0.01)
+                canvas.Restore();
         }
+
+        // Логотипы
+        foreach (var img in page.Images)
+        {
+            if (!File.Exists(img.SourcePath)) continue;
+            using var bmp = SKBitmap.Decode(img.SourcePath);
+            if (bmp == null) continue;
+            using var paint = new SKPaint
+            {
+                Color = new SKColor(255, 255, 255, (byte)(Math.Clamp(img.Opacity, 0, 1) * 255))
+            };
+            canvas.DrawBitmap(bmp, new SKRect(
+                (float)(img.Rect.X * mmToPx), (float)(img.Rect.Y * mmToPx),
+                (float)(img.Rect.Right * mmToPx), (float)(img.Rect.Bottom * mmToPx)), paint);
+        }
+    }
+
+    private static SKTypeface LoadTypeface(string family, bool bold, bool italic)
+    {
+        var style = new SKFontStyle(
+            bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
+            SKFontStyleWidth.Normal,
+            italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
+        if (!string.IsNullOrEmpty(family) && File.Exists(family))
+            return SKTypeface.FromFile(family) ?? SKTypeface.Default;
+        return SKTypeface.FromFamilyName(family, style) ?? SKTypeface.Default;
     }
 }

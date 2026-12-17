@@ -332,6 +332,23 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         var dlg = new OpenFileDialog { Filter = "Изображение (*.png)|*.png" };
         if (dlg.ShowDialog(_window) != true) return;
         LogoPath = dlg.FileName;
+
+        // Сохраняем пропорции: высота = ширина × (h/w) исходного PNG
+        try
+        {
+            var bmp = new System.Windows.Media.Imaging.BitmapImage(new Uri(dlg.FileName));
+            var aspect = (double)bmp.PixelHeight / bmp.PixelWidth;
+            if (double.TryParse(LogoWidth.Replace(',', '.'),
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var w) && w > 0)
+            {
+                LogoHeight = (w * aspect).ToString("0.##");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Warn("Logo aspect: " + ex.Message);
+        }
     }
 
     private void GenerateAndPreview()

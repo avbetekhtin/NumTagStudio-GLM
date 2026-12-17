@@ -41,6 +41,9 @@ public class ExportPage
 
     /// <summary>Текстовые элементы (номера) для экспортёров, поддерживающих живой текст.</summary>
     public List<ExportText> Texts { get; } = new();
+
+    /// <summary>Изображения (логотипы) в координатах листа.</summary>
+    public List<ExportImage> Images { get; } = new();
 }
 
 /// <summary>Кривая с привязкой к слою.</summary>
@@ -51,10 +54,23 @@ public class ExportPath
     public required string LayerColorHex { get; init; }
 }
 
-/// <summary>Текстовый элемент листа.</summary>
+/// <summary>Изображение (логотип) в координатах листа.</summary>
+public class ExportImage
+{
+    public required Rect Rect { get; init; }          // положение на листе, мм
+    public required string SourcePath { get; init; }  // путь к PNG
+    public required double Opacity { get; init; }
+    public required string LayerName { get; init; }
+    public required string LayerColorHex { get; init; }
+}
+
+/// <summary>
+/// Текстовый элемент листа. Position — точка привязки базовой линии;
+/// Align задаёт, как строка располагается относительно Position по горизонтали.
+/// </summary>
 public class ExportText
 {
-    public required Pt Position { get; init; }        // левый-верх базовой линии в координатах листа
+    public required Pt Position { get; init; }
     public required string Content { get; init; }
     public required double SizeMm { get; init; }
     public required string FontFamily { get; init; }
@@ -63,6 +79,7 @@ public class ExportText
     public required double RotationDeg { get; init; }
     public required string LayerName { get; init; }
     public required string ColorHex { get; init; }
+    public NumTag.Core.Document.TextAlignment Align { get; init; } = NumTag.Core.Document.TextAlignment.Center;
 }
 
 /// <summary>
@@ -82,7 +99,6 @@ public class SheetGeometryBuilder
             foreach (var tag in page.Tags)
             {
                 // Матрица: локальные координаты бирки -> лист
-                // 1) центр бирки в (0,0); 2) поворот; 3) позиция на листе.
                 var toSheet = Matrix2D.Translation(tag.Position.X, tag.Position.Y)
                               * Matrix2D.Rotation(tag.Rotation)
                               * Matrix2D.Translation(-template.WidthMm / 2, -template.HeightMm / 2);
@@ -112,6 +128,13 @@ public class SheetGeometryBuilder
                     }
                 }
 
+                if (options.IncludeLogo && !string.IsNullOrEmpty(template.Logo.SourcePath))
+                {
+                    var img = BuildLogo(template, toSheet);
+                    if (img != null)
+                        exportPage.Images.Add(img);
+                }
+
                 if (options.IncludeText)
                 {
                     var texts = BuildText(project, tag, toSheet);
@@ -123,6 +146,43 @@ public class SheetGeometryBuilder
         }
 
         return pages;
+    }
+
+    /// <summary>Логотип бирки в координатах листа.</summary>
+    private static ExportImage? BuildLogo(TagTemplate template, Matrix2D toSheet)
+    {
+        var (x, y, lw, lh) = GetLogoRect(template);
+        var rect = new Rect(x, y, lw, lh);
+        var sheetRect = toSheet.ApplyToRect(rect);
+        return new ExportImage
+        {
+            Rect = sheetRect,
+            SourcePath = template.Logo.SourcePath!,
+            Opacity = template.Logo.Opacity,
+            LayerName = "LOGO",
+            LayerColorHex = "#1E5AFF"
+        };
+    }
+
+    private static (double x, double y, double width, double height) GetLogoRect(TagTemplate t)
+    {
+        var width = t.Logo.WidthMm;
+        var height = t.Logo.HeightMm;
+        var ox = t.Logo.OffsetXMm;
+        var oy = t.Logo.OffsetYMm;
+        var x = t.Logo.Anchor switch
+        {
+            LogoAnchor.TopLeft or LogoAnchor.MiddleLeft or LogoAnchor.BottomLeft => ox,
+            LogoAnchor.TopCenter or LogoAnchor.Center or LogoAnchor.BottomCenter => (t.WidthMm - width) / 2 + ox,
+            _ => t.WidthMm - width + ox
+        };
+        var y = t.Logo.Anchor switch
+        {
+            LogoAnchor.TopLeft or LogoAnchor.TopCenter or LogoAnchor.TopRight => oy,
+            LogoAnchor.MiddleLeft or LogoAnchor.Center or LogoAnchor.MiddleRight => (t.HeightMm - height) / 2 + oy,
+            _ => t.HeightMm - height + oy
+        };
+        return (x, y, width, height);
     }
 
     /// <summary>Строит текстовые элементы бирки в координатах листа.</summary>
@@ -138,21 +198,18 @@ public class SheetGeometryBuilder
         var lines = content.Split('\n');
         var lineH = settings.SizeMm * settings.LineSpacing;
 
+        // Вертикальный якорь текста
+        double startY = settings.VAlign switch
+        {
+            TextVerticalAlign.Top => area.Top,
+            TextVerticalAlign.Bottom => area.Bottom - lineH * lines.Length,
+            _ => area.Center.Y - lineH * lines.Length / 2
+        };
+
         for (var i = 0; i < lines.Length; i++)
         {
-            double y;
-            double startY = settings.VAlign switch
-            {
-                TextVerticalAlign.Top => area.Top,
-                TextVerticalAlign.Bottom => area.Bottom - lineH * lines.Length,
-                _ => area.Center.Y - lineH * lines.Length / 2
-            };
-            y = startY + lineH * i;
-
-            // Горизонтальное выравнивание выполняется центрированием на превью;
-            // для экспорта отдаём левый край зоны и признак через Content,
-            // точное центрирование сделает измерение в экспортёре.
-            var p = new Pt(area.Left, y + settings.SizeMm * 0.8);
+            // Точка привязки базовой линии строки с учётом вертикального якоря
+            var p = new Pt(area.Left, startY + lineH * i + settings.SizeMm * 0.8);
             var placed = toSheet.Apply(p);
             yield return new ExportText
             {
@@ -164,7 +221,8 @@ public class SheetGeometryBuilder
                 Italic = settings.Italic,
                 RotationDeg = tag.Rotation,
                 LayerName = GetLayerName(project, template.TextLayerIndex),
-                ColorHex = GetLayerColor(project, template.TextLayerIndex)
+                ColorHex = GetLayerColor(project, template.TextLayerIndex),
+                Align = settings.Align
             };
         }
     }

@@ -34,11 +34,32 @@ public class SvgExporter
                 sb.AppendLine("  </g>");
             }
 
+            // Текст: выравнивание через text-anchor (middle/start/end)
             foreach (var t in page.Texts)
             {
+                var anchor = t.Align switch
+                {
+                    NumTag.Core.Document.TextAlignment.Left => "start",
+                    NumTag.Core.Document.TextAlignment.Right => "end",
+                    _ => "middle"
+                };
+                var boldAttr = t.Bold ? " font-weight=\"bold\"" : "";
+                var italicAttr = t.Italic ? " font-style=\"italic\"" : "";
                 sb.AppendLine($"  <text x=\"{Fmt(t.Position.X)}\" y=\"{Fmt(t.Position.Y)}\" " +
-                              $"font-size=\"{Fmt(t.SizeMm)}\" font-family=\"{Escape(t.FontFamily)}\" " +
-                              $"fill=\"{t.ColorHex}\" data-layer=\"{Escape(t.LayerName)}\">{Escape(t.Content)}</text>");
+                              $"font-size=\"{Fmt(t.SizeMm)}\" font-family=\"{Escape(t.FontFamily)}\"{boldAttr}{italicAttr} " +
+                              $"text-anchor=\"{anchor}\" fill=\"{t.ColorHex}\" data-layer=\"{Escape(t.LayerName)}\">{Escape(t.Content)}</text>");
+            }
+
+            // Логотипы: PNG встраивается как base64 data URI
+            foreach (var img in page.Images)
+            {
+                if (!File.Exists(img.SourcePath)) continue;
+                var base64 = Convert.ToBase64String(File.ReadAllBytes(img.SourcePath));
+                var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
+                sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +
+                              $"width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"" +
+                              $"{opacityAttr} data-layer=\"{Escape(img.LayerName)}\" " +
+                              $"href=\"data:image/png;base64,{base64}\" preserveAspectRatio=\"none\"/>");
             }
         }
 
