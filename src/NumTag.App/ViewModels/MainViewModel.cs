@@ -171,10 +171,23 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _logoPath = "";
     [ObservableProperty] private string _logoWidth = "12";
     [ObservableProperty] private string _logoHeight = "12";
-    [ObservableProperty] private string _selectedLogoAnchor = "Сверху слева";
+    [ObservableProperty] private bool _logoKeepAspectRatio = true;
+    [ObservableProperty] private string _selectedLogoAnchor = "По центру";
     [ObservableProperty] private string _logoOffsetX = "2";
     [ObservableProperty] private string _logoOffsetY = "2";
     [ObservableProperty] private string _logoOpacity = "1";
+
+    partial void OnLogoWidthChanged(string value)
+    {
+        if (!LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
+        UpdateLogoHeightFromWidth(value);
+    }
+
+    partial void OnLogoHeightChanged(string value)
+    {
+        if (!LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
+        UpdateLogoWidthFromHeight(value);
+    }
 
     // ==== Свойства: Поворот ====
     [ObservableProperty] private double _selectedRotationAngle = 0;
@@ -340,10 +353,13 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         var dlg = new OpenFileDialog { Filter = "Логотип (*.svg;*.png)|*.svg;*.png" };
         if (dlg.ShowDialog(_window) != true) return;
         LogoPath = dlg.FileName;
+        SelectedLogoAnchor = "По центру";
 
         // Сохраняем пропорции: высота = ширина × (h/w) исходного PNG
         try
         {
+            if (Path.GetExtension(dlg.FileName).Equals(".svg", StringComparison.OrdinalIgnoreCase))
+                return;
             var bmp = new System.Windows.Media.Imaging.BitmapImage(new Uri(dlg.FileName));
             var aspect = (double)bmp.PixelHeight / bmp.PixelWidth;
             if (double.TryParse(LogoWidth.Replace(',', '.'),
@@ -364,6 +380,32 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         var dlg = new OpenFileDialog { Filter = "Шрифты (*.ttf;*.otf)|*.ttf;*.otf" };
         if (dlg.ShowDialog(_window) == true)
             SelectedFontFamily = dlg.FileName;
+    }
+
+    private void UpdateLogoHeightFromWidth(string widthText)
+    {
+        if (!TryGetLogoAspect(out var aspect) || !double.TryParse(widthText.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var width) || width <= 0) return;
+        LogoHeight = (width * aspect).ToString("0.##");
+    }
+
+    private void UpdateLogoWidthFromHeight(string heightText)
+    {
+        if (!TryGetLogoAspect(out var aspect) || aspect <= 0 || !double.TryParse(heightText.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var height) || height <= 0) return;
+        LogoWidth = (height / aspect).ToString("0.##");
+    }
+
+    private bool TryGetLogoAspect(out double aspect)
+    {
+        aspect = 0;
+        try
+        {
+            if (!File.Exists(LogoPath) || Path.GetExtension(LogoPath).Equals(".svg", StringComparison.OrdinalIgnoreCase)) return false;
+            var bitmap = new System.Windows.Media.Imaging.BitmapImage(new Uri(LogoPath));
+            if (bitmap.PixelWidth <= 0) return false;
+            aspect = (double)bitmap.PixelHeight / bitmap.PixelWidth;
+            return aspect > 0;
+        }
+        catch { return false; }
     }
 
     private void GenerateAndPreview()
@@ -557,6 +599,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             : LogoFormat.Png;
         t.Logo.WidthMm = Parse(LogoWidth, 12);
         t.Logo.HeightMm = Parse(LogoHeight, 12);
+        t.Logo.KeepAspectRatio = LogoKeepAspectRatio;
         t.Logo.Anchor = SelectedLogoAnchor switch
         {
             "Сверху по центру" => LogoAnchor.TopCenter,
@@ -697,6 +740,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         LogoPath = t.Logo.SourcePath ?? "";
         LogoWidth = t.Logo.WidthMm.ToString("0.##");
         LogoHeight = t.Logo.HeightMm.ToString("0.##");
+        LogoKeepAspectRatio = t.Logo.KeepAspectRatio;
         SelectedLogoAnchor = t.Logo.Anchor switch
         {
             LogoAnchor.TopCenter => "Сверху по центру",

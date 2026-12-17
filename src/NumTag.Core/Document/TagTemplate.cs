@@ -137,7 +137,7 @@ public class LogoSettings : ObservableObject
     private double _widthMm = 12.0;
     private bool _keepAspectRatio = true;
     private double _heightMm = 12.0;
-    private LogoAnchor _anchor = LogoAnchor.TopCenter;
+    private LogoAnchor _anchor = LogoAnchor.Center;
     private double _offsetXMm;
     private double _offsetYMm;
     private double _opacity = 1.0;

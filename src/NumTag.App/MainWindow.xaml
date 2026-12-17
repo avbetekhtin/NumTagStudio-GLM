@@ -347,6 +347,7 @@
                                 <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
                                          Text="{Binding LogoHeight, UpdateSourceTrigger=PropertyChanged}"/>
                             </Grid>
+                            <CheckBox Content="Не изменять пропорции" IsChecked="{Binding LogoKeepAspectRatio}" Margin="4,2"/>
                             <ComboBox ItemsSource="{Binding LogoAnchors}" SelectedItem="{Binding SelectedLogoAnchor}" Margin="4,2" FontSize="12"/>
                             <Grid Margin="4,2">
                                 <Grid.ColumnDefinitions>
@@ -485,7 +486,6 @@
                     </Expander>
 
                     <!-- ================= КНОПКИ ================= -->
-                    <Button Content="Сгенерировать партию" Command="{Binding GenerateCommand}" Margin="8,10,8,2"/>
                     <Button Content="Экспорт..." Command="{Binding ExportCommand}" Margin="8,2,8,10"/>
 
                 </StackPanel>
