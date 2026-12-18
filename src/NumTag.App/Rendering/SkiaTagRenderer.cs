@@ -5,6 +5,7 @@ using NumTag.Core.Rendering;
 using NumTag.Core.Numbering;
 using System.IO;
 using Svg.Skia;
+using NumTag.App.Services;
 
 namespace NumTag.App.Rendering;
 
@@ -99,12 +100,19 @@ public class SkiaTagRenderer
                 if (bmp != null)
                 {
                     ComputeLogoRect(template, out var x, out var y);
-                    using var paint = new SKPaint { Color = new SKColor(255, 255, 255, (byte)(template.Logo.Opacity * 255)) };
+                    using var paint = new SKPaint
+                    {
+                        IsAntialias = true,
+                        FilterQuality = SKFilterQuality.High,
+                        Color = new SKColor(255, 255, 255, (byte)Math.Clamp(template.Logo.Opacity * 255, 0, 255))
+                    };
                     canvas.DrawBitmap(bmp, new SKRect(
                         (float)x, (float)y,
                         (float)(x + template.Logo.WidthMm),
-                        (float)(y + template.Logo.HeightMm)));
+                        (float)(y + template.Logo.HeightMm)), paint);
                 }
+                else
+                    AppLogger.Warn($"Logo decode returned no image: {template.Logo.SourcePath}");
             }
             catch (Exception ex)
             {
@@ -126,6 +134,7 @@ public class SkiaTagRenderer
         var bitmap = new SKBitmap(width, height);
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Transparent);
+        canvas.Translate(-bounds.Left, -bounds.Top);
         canvas.DrawPicture(svg.Picture);
         return bitmap;
     }
@@ -174,6 +183,7 @@ public class SkiaTagRenderer
 
         var lineH = font.Size * (float)settings.LineSpacing;
         var totalHeight = lineH * lines.Length;
+        var metrics = font.Metrics;
         double startY = settings.VAlign switch
         {
             TextVerticalAlign.Top => area.Top,
@@ -183,7 +193,7 @@ public class SkiaTagRenderer
 
         for (var i = 0; i < lines.Length; i++)
         {
-            var lineY = startY + lineH * i + font.Size * 0.8;
+            var lineY = startY + lineH * i - metrics.Ascent;
             var lineWidth = MeasureTextWidth(lines[i], font, paint, letterSpacing);
             var lineX = settings.Align switch
             {

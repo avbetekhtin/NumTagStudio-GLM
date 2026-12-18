@@ -100,7 +100,7 @@ public partial class HelpWindow : Window
         doc.Blocks.Add(new Paragraph(new Run("Частые вопросы") { FontWeight = FontWeights.Bold, FontSize = 20 }));
         doc.Blocks.Add(new Paragraph(new Run(
             "В: Кириллица ломается в экспорте?\nО: Текст переводится в кривые — проверьте версию программы.\n\n" +
-            "В: DWG не создаётся?\nО: Установите ODA File Converter — иначе сохранится DXF.\n\n" +
+            "В: Какой формат экспорта доступен?\nО: SVG с векторными слоями и встроенными логотипами.\n\n" +
             "В: Как перенести лицензию?\nО: Деактивируйте на старой машине, активируйте на новой.")));
         return doc;
     }

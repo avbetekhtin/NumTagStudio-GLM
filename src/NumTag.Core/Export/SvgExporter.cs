@@ -17,6 +17,25 @@ public class SvgExporter
         sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(sheetHeightMm)}mm\" " +
                       $"viewBox=\"0 0 {Fmt(sheetWidthMm)} {Fmt(sheetHeightMm)}\">");
 
+        var embeddedFonts = pages.SelectMany(page => page.Texts)
+            .Select(text => text.FontFamily)
+            .Where(File.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (embeddedFonts.Count > 0)
+        {
+            sb.AppendLine("  <defs><style>");
+            foreach (var fontPath in embeddedFonts)
+            {
+                var family = SvgFontFamily(fontPath);
+                var mime = Path.GetExtension(fontPath).Equals(".otf", StringComparison.OrdinalIgnoreCase) ? "font/otf" : "font/ttf";
+                var format = mime == "font/otf" ? "opentype" : "truetype";
+                var base64 = Convert.ToBase64String(File.ReadAllBytes(fontPath));
+                sb.AppendLine($"    @font-face {{ font-family: '{Escape(family)}'; src: url(data:{mime};base64,{base64}) format('{format}'); }}");
+            }
+            sb.AppendLine("  </style></defs>");
+        }
+
         for (var i = 0; i < pages.Count; i++)
         {
             if (i > 0)
@@ -45,8 +64,9 @@ public class SvgExporter
                 };
                 var boldAttr = t.Bold ? " font-weight=\"bold\"" : "";
                 var italicAttr = t.Italic ? " font-style=\"italic\"" : "";
+                var fontFamily = File.Exists(t.FontFamily) ? SvgFontFamily(t.FontFamily) : t.FontFamily;
                 sb.AppendLine($"  <text x=\"{Fmt(t.Position.X)}\" y=\"{Fmt(t.Position.Y)}\" " +
-                              $"font-size=\"{Fmt(t.SizeMm)}\" font-family=\"{Escape(t.FontFamily)}\"{boldAttr}{italicAttr} " +
+                              $"font-size=\"{Fmt(t.SizeMm)}\" font-family=\"{Escape(fontFamily)}\"{boldAttr}{italicAttr} " +
                               $"text-anchor=\"{anchor}\" fill=\"{t.ColorHex}\" data-layer=\"{Escape(t.LayerName)}\">{Escape(t.Content)}</text>");
             }
 
@@ -105,4 +125,7 @@ public class SvgExporter
         .Replace("<", "&lt;")
         .Replace(">", "&gt;")
         .Replace("\"", "&quot;");
+
+    private static string SvgFontFamily(string path)
+        => Path.GetFileNameWithoutExtension(path).Replace("'", "");
 }
