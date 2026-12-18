@@ -14,24 +14,24 @@ public class SvgExporter
     {
         var sb = new StringBuilder();
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-        sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(sheetHeightMm)}mm\" " +
+        sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(sheetHeightMm)}mm\" " +
                       $"viewBox=\"0 0 {Fmt(sheetWidthMm)} {Fmt(sheetHeightMm)}\">");
 
         var embeddedFonts = pages.SelectMany(page => page.Texts)
             .Select(text => text.FontFamily)
             .Where(File.Exists)
             .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select((path, index) => new { Path = path, Family = $"NumTagFont{index}" })
             .ToList();
         if (embeddedFonts.Count > 0)
         {
             sb.AppendLine("  <defs><style>");
-            foreach (var fontPath in embeddedFonts)
+            foreach (var font in embeddedFonts)
             {
-                var family = SvgFontFamily(fontPath);
-                var mime = Path.GetExtension(fontPath).Equals(".otf", StringComparison.OrdinalIgnoreCase) ? "font/otf" : "font/ttf";
+                var mime = Path.GetExtension(font.Path).Equals(".otf", StringComparison.OrdinalIgnoreCase) ? "font/otf" : "font/ttf";
                 var format = mime == "font/otf" ? "opentype" : "truetype";
-                var base64 = Convert.ToBase64String(File.ReadAllBytes(fontPath));
-                sb.AppendLine($"    @font-face {{ font-family: '{Escape(family)}'; src: url(data:{mime};base64,{base64}) format('{format}'); }}");
+                var base64 = Convert.ToBase64String(File.ReadAllBytes(font.Path));
+                sb.AppendLine($"    @font-face {{ font-family: '{font.Family}'; font-style: normal; font-weight: 100 900; src: url(data:{mime};base64,{base64}) format('{format}'); }}");
             }
             sb.AppendLine("  </style></defs>");
         }
@@ -64,7 +64,7 @@ public class SvgExporter
                 };
                 var boldAttr = t.Bold ? " font-weight=\"bold\"" : "";
                 var italicAttr = t.Italic ? " font-style=\"italic\"" : "";
-                var fontFamily = File.Exists(t.FontFamily) ? SvgFontFamily(t.FontFamily) : t.FontFamily;
+                var fontFamily = embeddedFonts.FirstOrDefault(font => string.Equals(font.Path, t.FontFamily, StringComparison.OrdinalIgnoreCase))?.Family ?? t.FontFamily;
                 sb.AppendLine($"  <text x=\"{Fmt(t.Position.X)}\" y=\"{Fmt(t.Position.Y)}\" " +
                               $"font-size=\"{Fmt(t.SizeMm)}\" font-family=\"{Escape(fontFamily)}\"{boldAttr}{italicAttr} " +
                               $"text-anchor=\"{anchor}\" fill=\"{t.ColorHex}\" data-layer=\"{Escape(t.LayerName)}\">{Escape(t.Content)}</text>");
@@ -80,16 +80,25 @@ public class SvgExporter
                     var svgContent = File.ReadAllText(img.SourcePath, Encoding.UTF8);
                     var encodedSvg = Convert.ToBase64String(Encoding.UTF8.GetBytes(svgContent));
                     var svgOpacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
-                    sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"data:image/svg+xml;base64,{encodedSvg}\" preserveAspectRatio=\"none\"/>");
+                    var svgHref = $"data:image/svg+xml;base64,{encodedSvg}";
+                    sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"{svgHref}\" xlink:href=\"{svgHref}\" preserveAspectRatio=\"none\"/>");
                     continue;
                 }
 
+                var imageExtension = Path.GetExtension(img.SourcePath).ToLowerInvariant();
+                var mime = imageExtension switch
+                {
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".webp" => "image/webp",
+                    _ => "image/png"
+                };
                 var base64 = Convert.ToBase64String(File.ReadAllBytes(img.SourcePath));
                 var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
+                var imageHref = $"data:{mime};base64,{base64}";
                 sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +
                               $"width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"" +
                               $"{opacityAttr} data-layer=\"{Escape(img.LayerName)}\" " +
-                              $"href=\"data:image/png;base64,{base64}\" preserveAspectRatio=\"none\"/>");
+                              $"href=\"{imageHref}\" xlink:href=\"{imageHref}\" preserveAspectRatio=\"none\"/>");
             }
         }
 
@@ -126,6 +135,4 @@ public class SvgExporter
         .Replace(">", "&gt;")
         .Replace("\"", "&quot;");
 
-    private static string SvgFontFamily(string path)
-        => Path.GetFileNameWithoutExtension(path).Replace("'", "");
 }
