@@ -77,11 +77,12 @@ public class SvgExporter
             // Логотипы: PNG встраивается как base64 data URI
             foreach (var img in page.Images)
             {
-                if (!File.Exists(img.SourcePath)) continue;
+                var embeddedBytes = string.IsNullOrEmpty(img.EmbeddedDataBase64) ? null : Convert.FromBase64String(img.EmbeddedDataBase64);
+                if (embeddedBytes is null && !File.Exists(img.SourcePath)) continue;
                 var extension = Path.GetExtension(img.SourcePath);
-                if (extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
+                if (img.Format == LogoFormat.Svg || extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
                 {
-                    var svgContent = File.ReadAllText(img.SourcePath, Encoding.UTF8);
+                    var svgContent = embeddedBytes is null ? File.ReadAllText(img.SourcePath, Encoding.UTF8) : Encoding.UTF8.GetString(embeddedBytes);
                     var encodedSvg = Convert.ToBase64String(Encoding.UTF8.GetBytes(svgContent));
                     var svgOpacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
                     var svgHref = $"data:image/svg+xml;base64,{encodedSvg}";
@@ -96,7 +97,7 @@ public class SvgExporter
                     ".webp" => "image/webp",
                     _ => "image/png"
                 };
-                var base64 = Convert.ToBase64String(File.ReadAllBytes(img.SourcePath));
+                var base64 = Convert.ToBase64String(embeddedBytes ?? File.ReadAllBytes(img.SourcePath));
                 var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
                 var imageHref = $"data:{mime};base64,{base64}";
                 sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +

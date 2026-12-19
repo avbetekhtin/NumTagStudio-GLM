@@ -52,6 +52,8 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         BrowseLogoCommand = new RelayCommand(_ => BrowseLogo());
         BrowseFontCommand = new RelayCommand(_ => BrowseFont());
         ExportCommand = new RelayCommand(_ => Export(), _ => CanExport());
+        ZoomInCommand = new RelayCommand(_ => PreviewZoom = Math.Min(4.0, Math.Round(PreviewZoom + 0.05, 2)));
+        ZoomOutCommand = new RelayCommand(_ => PreviewZoom = Math.Max(0.25, Math.Round(PreviewZoom - 0.05, 2)));
         ShowHelpCommand = new RelayCommand(_ => ShowHelp());
         ShowAboutCommand = new RelayCommand(_ => ShowAbout());
         ToggleThemeCommand = new RelayCommand(_ => ToggleTheme());
@@ -236,6 +238,8 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     public ICommand BrowseLogoCommand { get; }
     public ICommand BrowseFontCommand { get; }
     public ICommand ExportCommand { get; }
+    public ICommand ZoomInCommand { get; }
+    public ICommand ZoomOutCommand { get; }
     public ICommand ShowHelpCommand { get; }
     public ICommand ShowAboutCommand { get; }
     public ICommand ToggleThemeCommand { get; }
@@ -362,6 +366,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         var dlg = new OpenFileDialog { Filter = "Логотип (*.svg;*.png)|*.svg;*.png" };
         if (dlg.ShowDialog(_window) != true) return;
         LogoPath = dlg.FileName;
+        _project.Template.Logo.EmbeddedDataBase64 = Convert.ToBase64String(File.ReadAllBytes(dlg.FileName));
         SelectedLogoAnchor = "По центру";
         LogoOffsetX = "0";
         LogoOffsetY = "0";
@@ -863,8 +868,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     private SKBitmap RenderSheetPreview(TagProject project, LayoutResult layout, double previewZoom)
     {
         var (sw, sh) = project.Sheet.GetSizeMm();
-        var zoom = Math.Clamp(previewZoom, 0.25, 4.0);
-        var scale = Math.Min(16.0, Math.Max(0.5, 1600.0 / sw * zoom));
+        var scale = Math.Min(16.0, Math.Max(0.5, 1600.0 / sw));
         var bmp = new SKBitmap((int)(sw * scale), (int)(sh * scale));
         using var canvas = new SKCanvas(bmp);
         canvas.Clear(SKColors.White);

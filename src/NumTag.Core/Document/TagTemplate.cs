@@ -133,6 +133,7 @@ public class NumberFormat : ObservableObject
 public class LogoSettings : ObservableObject
 {
     private string? _sourcePath;               // PNG/SVG/PDF
+    private string? _embeddedDataBase64;
     private LogoFormat _format;
     private double _widthMm = 12.0;
     private bool _keepAspectRatio = true;
@@ -145,6 +146,7 @@ public class LogoSettings : ObservableObject
     private int _layerIndex = 3;               // LOGO
 
     public string? SourcePath { get => _sourcePath; set => SetProperty(ref _sourcePath, value); }
+    public string? EmbeddedDataBase64 { get => _embeddedDataBase64; set => SetProperty(ref _embeddedDataBase64, value); }
     public LogoFormat Format { get => _format; set => SetProperty(ref _format, value); }
     public double WidthMm { get => _widthMm; set => SetProperty(ref _widthMm, value); }
     public double HeightMm { get => _heightMm; set => SetProperty(ref _heightMm, value); }

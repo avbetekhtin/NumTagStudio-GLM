@@ -4,7 +4,7 @@
 
 #define MyAppName "NumTag Studio"
 #define MyAppNameRu "Номерок Мастер"
-#define MyAppVersion "1.0.12"
+#define MyAppVersion "1.0.13"
 #define MyAppPublisher "NumTag Software"
 #define MyAppURL "https://numtag.example"
 #define MyAppExeName "NumTagStudio.exe"

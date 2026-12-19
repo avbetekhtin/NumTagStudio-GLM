@@ -90,13 +90,14 @@ public class SkiaTagRenderer
         }
 
         // 4. Логотип
-        if (!string.IsNullOrEmpty(template.Logo.SourcePath) && File.Exists(template.Logo.SourcePath))
+        if (!string.IsNullOrEmpty(template.Logo.SourcePath) || !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64))
         {
             try
             {
+                using var logoStream = GetLogoStream(template.Logo);
                 using var bmp = template.Logo.Format == LogoFormat.Svg
-                    ? DecodeSvg(template.Logo.SourcePath)
-                    : SKBitmap.Decode(template.Logo.SourcePath);
+                    ? DecodeSvg(logoStream)
+                    : SKBitmap.Decode(logoStream);
                 if (bmp != null)
                 {
                     ComputeLogoRect(template, out var x, out var y);
@@ -121,10 +122,19 @@ public class SkiaTagRenderer
         }
     }
 
-    private static SKBitmap? DecodeSvg(string path)
+    private static Stream GetLogoStream(LogoSettings logo)
+    {
+        if (!string.IsNullOrEmpty(logo.EmbeddedDataBase64))
+            return new MemoryStream(Convert.FromBase64String(logo.EmbeddedDataBase64), writable: false);
+        if (!string.IsNullOrEmpty(logo.SourcePath) && File.Exists(logo.SourcePath))
+            return File.OpenRead(logo.SourcePath);
+        throw new FileNotFoundException("Логотип не найден.", logo.SourcePath);
+    }
+
+    private static SKBitmap? DecodeSvg(Stream stream)
     {
         var svg = new SKSvg();
-        svg.Load(path);
+        svg.Load(stream);
         if (svg.Picture is null)
             return null;
 

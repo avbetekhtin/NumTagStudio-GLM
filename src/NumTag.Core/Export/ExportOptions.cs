@@ -58,7 +58,9 @@ public class ExportPath
 public class ExportImage
 {
     public required Rect Rect { get; init; }          // положение на листе, мм
-    public required string SourcePath { get; init; }  // путь к PNG
+    public required string SourcePath { get; init; }  // путь к PNG/SVG
+    public string? EmbeddedDataBase64 { get; init; }
+    public LogoFormat Format { get; init; }
     public required double Opacity { get; init; }
     public required string LayerName { get; init; }
     public required string LayerColorHex { get; init; }
@@ -128,7 +130,7 @@ public class SheetGeometryBuilder
                     }
                 }
 
-                if (options.IncludeLogo && !string.IsNullOrEmpty(template.Logo.SourcePath))
+                if (options.IncludeLogo && (!string.IsNullOrEmpty(template.Logo.SourcePath) || !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64)))
                 {
                     var img = BuildLogo(template, toSheet);
                     if (img != null)
@@ -158,6 +160,8 @@ public class SheetGeometryBuilder
         {
             Rect = sheetRect,
             SourcePath = template.Logo.SourcePath!,
+            EmbeddedDataBase64 = template.Logo.EmbeddedDataBase64,
+            Format = template.Logo.Format,
             Opacity = template.Logo.Opacity,
             LayerName = "LOGO",
             LayerColorHex = "#1E5AFF"

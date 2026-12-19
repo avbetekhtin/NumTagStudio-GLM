@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.IO.Compression;
+using System.Text;
 using Newtonsoft.Json;
 using NumTag.Core.Geometry;
 using NumTag.Core.Units;
@@ -124,6 +126,12 @@ public class TagProject : ObservableObject
     /// <summary>Сериализация/десериализация проекта.</summary>
     public static TagProject Load(string path)
     {
+        using (var probe = File.OpenRead(path))
+        {
+            if (probe.Length >= 2 && probe.ReadByte() == 'P' && probe.ReadByte() == 'K')
+                return LoadZip(path);
+        }
+
         var json = File.ReadAllText(path);
         var settings = new JsonSerializerSettings
         {
@@ -144,7 +152,70 @@ public class TagProject : ObservableObject
             Formatting = Formatting.Indented,
             NullValueHandling = NullValueHandling.Ignore
         };
-        File.WriteAllText(path, JsonConvert.SerializeObject(this, settings));
+        var clone = JsonConvert.DeserializeObject<TagProject>(JsonConvert.SerializeObject(this, settings), settings)
+                    ?? throw new InvalidDataException("Не удалось подготовить проект к сохранению.");
+        var logoEntryName = "assets/logo" + (Template.Logo.Format == LogoFormat.Svg ? ".svg" : ".png");
+        byte[]? logoBytes = null;
+        if (!string.IsNullOrEmpty(Template.Logo.EmbeddedDataBase64))
+            logoBytes = Convert.FromBase64String(Template.Logo.EmbeddedDataBase64);
+        else if (!string.IsNullOrEmpty(Template.Logo.SourcePath) && File.Exists(Template.Logo.SourcePath))
+            logoBytes = File.ReadAllBytes(Template.Logo.SourcePath);
+
+        if (logoBytes is not null)
+        {
+            clone.Template.Logo.SourcePath = logoEntryName;
+            clone.Template.Logo.EmbeddedDataBase64 = null;
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        var tempPath = fullPath + ".tmp";
+        if (File.Exists(tempPath)) File.Delete(tempPath);
+        using (var archive = ZipFile.Open(tempPath, ZipArchiveMode.Create))
+        {
+            var projectEntry = archive.CreateEntry("project.json", CompressionLevel.Optimal);
+            using (var writer = new StreamWriter(projectEntry.Open(), new UTF8Encoding(false)))
+                writer.Write(JsonConvert.SerializeObject(clone, settings));
+            if (logoBytes is not null)
+            {
+                var logoEntry = archive.CreateEntry(logoEntryName, CompressionLevel.Optimal);
+                using var logoStream = logoEntry.Open();
+                logoStream.Write(logoBytes, 0, logoBytes.Length);
+            }
+        }
+        File.Move(tempPath, fullPath, true);
+    }
+
+    private static TagProject LoadZip(string path)
+    {
+        using var archive = ZipFile.OpenRead(path);
+        var projectEntry = archive.GetEntry("project.json")
+            ?? throw new InvalidDataException(".ntag не содержит project.json.");
+        TagProject project;
+        using (var reader = new StreamReader(projectEntry.Open(), Encoding.UTF8))
+        {
+            var settings = new JsonSerializerSettings
+            {
+                TypeNameHandling = TypeNameHandling.None,
+                NullValueHandling = NullValueHandling.Ignore
+            };
+            project = JsonConvert.DeserializeObject<TagProject>(reader.ReadToEnd(), settings)
+                ?? throw new InvalidDataException("Не удалось прочитать project.json.");
+        }
+
+        var logoPath = project.Template.Logo.SourcePath;
+        if (!string.IsNullOrWhiteSpace(logoPath))
+        {
+            var logoEntry = archive.GetEntry(logoPath.Replace('\\', '/'));
+            if (logoEntry is not null)
+            {
+                using var stream = logoEntry.Open();
+                using var memory = new MemoryStream();
+                stream.CopyTo(memory);
+                project.Template.Logo.EmbeddedDataBase64 = Convert.ToBase64String(memory.ToArray());
+            }
+        }
+        return project;
     }
 
     private static void Migrate(TagProject p)
