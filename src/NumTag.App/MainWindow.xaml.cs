@@ -10,4 +10,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = new ViewModels.MainViewModel(this);
     }
+
+    private void Window_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is System.Windows.Controls.TextBox textBox)
+            textBox.SelectAll();
+    }
 }
