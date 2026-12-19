@@ -509,9 +509,9 @@
                         </Image>
                         <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Orientation="Horizontal" Background="{DynamicResource Brush.Window.Background}" Margin="8">
                             <TextBlock Text="Масштаб" VerticalAlignment="Center" Margin="4,0,8,0"/>
-                            <Button Content="−" Command="{Binding ZoomOutCommand}" Width="26" Margin="2,0"/>
+                            <Button Content="−" Command="{Binding ZoomOutCommand}" Width="26" Margin="2,0" Background="{DynamicResource Brush.Window.Background}" Foreground="{DynamicResource Brush.Text.Primary}"/>
                             <Slider Width="180" Minimum="0.25" Maximum="4" Value="{Binding PreviewZoom, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
-                            <Button Content="+" Command="{Binding ZoomInCommand}" Width="26" Margin="2,0"/>
+                            <Button Content="+" Command="{Binding ZoomInCommand}" Width="26" Margin="2,0" Background="{DynamicResource Brush.Window.Background}" Foreground="{DynamicResource Brush.Text.Primary}"/>
                             <TextBlock Text="{Binding PreviewZoom, StringFormat={}{0:P0}}" Width="52" TextAlignment="Right" VerticalAlignment="Center" Margin="8,0,4,0"/>
                         </StackPanel>
                     </Grid>
