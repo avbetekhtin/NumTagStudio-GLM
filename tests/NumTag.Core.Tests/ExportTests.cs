@@ -87,6 +87,27 @@ public class ExportTests : IDisposable
         Assert.Contains("<image", content);
     }
 
+    [Fact]
+    public void SvgExport_EmbeddedSvgLogoIsBehindTextAndKeepsAspectRatio()
+    {
+        var project = new TagProject();
+        project.Template.Logo.SourcePath = null;
+        project.Template.Logo.Format = LogoFormat.Svg;
+        project.Template.Logo.EmbeddedDataBase64 = Convert.ToBase64String(
+            System.Text.Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\"><rect width=\"100\" height=\"50\"/></svg>"));
+
+        var batch = new[] { new TagData { Index = 0 } };
+        var layout = new SheetLayoutEngine().Layout(project, batch);
+        var pages = SheetGeometryBuilder.Build(project, layout, new ExportOptions());
+        var path = Path.Combine(_dir, "embedded-logo.svg");
+        new SvgExporter().Export(pages, path, 210, 297);
+
+        var content = File.ReadAllText(path);
+        Assert.True(content.IndexOf("<image", StringComparison.Ordinal) < content.IndexOf("<text", StringComparison.Ordinal));
+        Assert.Contains("preserveAspectRatio=\"xMidYMid meet\"", content);
+        XDocument.Load(path);
+    }
+
     private static int tag_count(List<ExportPage> pages) => pages.Sum(p => p.Paths.Count);
 
     [Fact]

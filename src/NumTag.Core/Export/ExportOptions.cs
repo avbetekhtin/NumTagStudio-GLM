@@ -159,7 +159,7 @@ public class SheetGeometryBuilder
         return new ExportImage
         {
             Rect = sheetRect,
-            SourcePath = template.Logo.SourcePath!,
+            SourcePath = template.Logo.SourcePath ?? string.Empty,
             EmbeddedDataBase64 = template.Logo.EmbeddedDataBase64,
             Format = template.Logo.Format,
             Opacity = template.Logo.Opacity,

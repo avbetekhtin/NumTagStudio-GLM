@@ -83,13 +83,7 @@ public class SkiaTagRenderer
             canvas.DrawPath(holePath, paint);
         }
 
-        // 3. Текст
-        if (!string.IsNullOrWhiteSpace(text))
-        {
-            DrawText(canvas, template, text, ParseColor(textLayer?.ColorHex, SKColors.Black));
-        }
-
-        // 4. Логотип
+        // Логотип рисуется до номера, чтобы центрированный логотип не закрывал текст.
         if (!string.IsNullOrEmpty(template.Logo.SourcePath) || !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64))
         {
             try
@@ -119,6 +113,12 @@ public class SkiaTagRenderer
             {
                 System.Diagnostics.Debug.WriteLine($"Logo draw error: {ex.Message}");
             }
+        }
+
+        // Номер остаётся поверх логотипа и остаётся читаемым при центрированном логотипе.
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            DrawText(canvas, template, text, ParseColor(textLayer?.ColorHex, SKColors.Black));
         }
     }
 

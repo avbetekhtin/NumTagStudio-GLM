@@ -1,4 +1,5 @@
 using System.Text;
+using System.Xml;
 using NumTag.Core.Document;
 using NumTag.Core.Geometry;
 
@@ -16,7 +17,7 @@ public class SvgExporter
         var documentHeightMm = sheetHeightMm * pageCount;
         var sb = new StringBuilder();
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-        sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(documentHeightMm)}mm\" " +
+        sb.AppendLine($"<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(documentHeightMm)}mm\" " +
                       $"viewBox=\"0 0 {Fmt(sheetWidthMm)} {Fmt(documentHeightMm)}\">");
 
         var embeddedFonts = pages.SelectMany(page => page.Texts)
@@ -57,7 +58,40 @@ public class SvgExporter
                 sb.AppendLine("    </g>");
             }
 
-            // Текст: выравнивание через text-anchor (middle/start/end)
+            // Логотипы выводятся до текста, чтобы номер оставался читаемым.
+            foreach (var img in page.Images)
+            {
+                var embeddedBytes = string.IsNullOrEmpty(img.EmbeddedDataBase64) ? null : Convert.FromBase64String(img.EmbeddedDataBase64);
+                var sourcePath = img.SourcePath ?? string.Empty;
+                if (embeddedBytes is null && !File.Exists(sourcePath)) continue;
+                var extension = Path.GetExtension(sourcePath);
+                if (img.Format == LogoFormat.Svg || extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
+                {
+                    var svgContent = embeddedBytes is null ? File.ReadAllText(sourcePath, Encoding.UTF8) : Encoding.UTF8.GetString(embeddedBytes);
+                    var encodedSvg = Convert.ToBase64String(Encoding.UTF8.GetBytes(svgContent));
+                    var svgOpacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
+                    var svgHref = $"data:image/svg+xml;base64,{encodedSvg}";
+                    sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"{svgHref}\" xlink:href=\"{svgHref}\" preserveAspectRatio=\"xMidYMid meet\"/>");
+                    continue;
+                }
+
+                var imageExtension = Path.GetExtension(sourcePath).ToLowerInvariant();
+                var mime = imageExtension switch
+                {
+                    ".jpg" or ".jpeg" => "image/jpeg",
+                    ".webp" => "image/webp",
+                    _ => "image/png"
+                };
+                var base64 = Convert.ToBase64String(embeddedBytes ?? File.ReadAllBytes(sourcePath));
+                var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
+                var imageHref = $"data:{mime};base64,{base64}";
+                sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +
+                              $"width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"" +
+                              $"{opacityAttr} data-layer=\"{Escape(img.LayerName)}\" " +
+                              $"href=\"{imageHref}\" xlink:href=\"{imageHref}\" preserveAspectRatio=\"xMidYMid meet\"/>");
+            }
+
+            // Текст выводится поверх логотипа.
             foreach (var t in page.Texts)
             {
                 var anchor = t.Align switch
@@ -74,43 +108,22 @@ public class SvgExporter
                               $"text-anchor=\"{anchor}\" fill=\"{t.ColorHex}\" data-layer=\"{Escape(t.LayerName)}\">{Escape(t.Content)}</text>");
             }
 
-            // Логотипы: PNG встраивается как base64 data URI
-            foreach (var img in page.Images)
-            {
-                var embeddedBytes = string.IsNullOrEmpty(img.EmbeddedDataBase64) ? null : Convert.FromBase64String(img.EmbeddedDataBase64);
-                if (embeddedBytes is null && !File.Exists(img.SourcePath)) continue;
-                var extension = Path.GetExtension(img.SourcePath);
-                if (img.Format == LogoFormat.Svg || extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
-                {
-                    var svgContent = embeddedBytes is null ? File.ReadAllText(img.SourcePath, Encoding.UTF8) : Encoding.UTF8.GetString(embeddedBytes);
-                    var encodedSvg = Convert.ToBase64String(Encoding.UTF8.GetBytes(svgContent));
-                    var svgOpacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
-                    var svgHref = $"data:image/svg+xml;base64,{encodedSvg}";
-                    sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"{svgHref}\" xlink:href=\"{svgHref}\" preserveAspectRatio=\"none\"/>");
-                    continue;
-                }
-
-                var imageExtension = Path.GetExtension(img.SourcePath).ToLowerInvariant();
-                var mime = imageExtension switch
-                {
-                    ".jpg" or ".jpeg" => "image/jpeg",
-                    ".webp" => "image/webp",
-                    _ => "image/png"
-                };
-                var base64 = Convert.ToBase64String(embeddedBytes ?? File.ReadAllBytes(img.SourcePath));
-                var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
-                var imageHref = $"data:{mime};base64,{base64}";
-                sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +
-                              $"width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"" +
-                              $"{opacityAttr} data-layer=\"{Escape(img.LayerName)}\" " +
-                              $"href=\"{imageHref}\" xlink:href=\"{imageHref}\" preserveAspectRatio=\"none\"/>");
-            }
-
             sb.AppendLine("  </g>");
         }
 
         sb.AppendLine("</svg>");
-        File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+        var svgText = sb.ToString();
+        try
+        {
+            using var reader = XmlReader.Create(new StringReader(svgText), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
+            while (reader.Read()) { }
+        }
+        catch (XmlException ex)
+        {
+            throw new InvalidDataException($"Сформирован некорректный SVG: строка {ex.LineNumber}, позиция {ex.LinePosition}.", ex);
+        }
+
+        File.WriteAllText(path, svgText, new UTF8Encoding(false));
     }
 
     private static string BuildPath(ExportPath p)
