@@ -348,7 +348,6 @@
                                 <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
                                          Text="{Binding LogoHeight, UpdateSourceTrigger=PropertyChanged}"/>
                             </Grid>
-                            <CheckBox Content="Не изменять пропорции" IsChecked="{Binding LogoKeepAspectRatio}" Margin="4,2"/>
                             <ComboBox ItemsSource="{Binding LogoAnchors}" SelectedItem="{Binding SelectedLogoAnchor}" Margin="4,2" FontSize="12"/>
                             <Grid Margin="4,2">
                                 <Grid.ColumnDefinitions>
@@ -448,44 +447,6 @@
                         </StackPanel>
                     </Expander>
 
-                    <!-- ================= ЦВЕТА ================= -->
-                    <Expander Header="ЦВЕТА" FontSize="12" FontWeight="SemiBold" Margin="2,4,2,0" IsExpanded="False">
-                        <StackPanel Margin="4,2">
-                            <Grid Margin="4,2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Label Content="Контур" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
-                                <Label Content="Номер" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
-                                <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="11"
-                                          ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedCutColor}" DisplayMemberPath="Name"/>
-                                <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="11"
-                                          ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedTextColor}" DisplayMemberPath="Name"/>
-                            </Grid>
-                            <Grid Margin="4,2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Label Content="Логотип" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
-                                <Label Content="Отверстие" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
-                                <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="11"
-                                          ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedLogoColor}" DisplayMemberPath="Name"/>
-                                <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="11"
-                                          ItemsSource="{Binding SpotColors}" SelectedItem="{Binding SelectedHoleColor}" DisplayMemberPath="Name"/>
-                            </Grid>
-                        </StackPanel>
-                    </Expander>
-
                     <!-- ================= КНОПКИ ================= -->
                     <Button Content="Экспорт..." Command="{Binding ExportCommand}" Margin="8,2,8,10"/>
 
@@ -501,11 +462,15 @@
 
                 <Border Grid.Row="0" Height="0"/>
 
-                <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1" Margin="4" ClipToBounds="True">
+                <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1" Margin="4" ClipToBounds="True"
+                        MouseWheel="Preview_MouseWheel" MouseLeftButtonDown="Preview_MouseLeftButtonDown" MouseLeftButtonUp="Preview_MouseLeftButtonUp" MouseMove="Preview_MouseMove">
                     <Grid ClipToBounds="True">
                         <Image x:Name="PreviewImage" Stretch="Uniform" Margin="8" RenderTransformOrigin="0.5,0.5" RenderOptions.BitmapScalingMode="HighQuality">
                             <Image.RenderTransform>
-                                <ScaleTransform ScaleX="{Binding PreviewZoom}" ScaleY="{Binding PreviewZoom}"/>
+                                <TransformGroup>
+                                    <ScaleTransform ScaleX="{Binding PreviewZoom}" ScaleY="{Binding PreviewZoom}"/>
+                                    <TranslateTransform X="{Binding PreviewPanX}" Y="{Binding PreviewPanY}"/>
+                                </TransformGroup>
                             </Image.RenderTransform>
                         </Image>
                         <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Orientation="Horizontal" Background="{DynamicResource Brush.Window.Background}" Margin="8">

@@ -174,7 +174,6 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _logoPath = "";
     [ObservableProperty] private string _logoWidth = "12";
     [ObservableProperty] private string _logoHeight = "12";
-    [ObservableProperty] private bool _logoKeepAspectRatio = true;
     [ObservableProperty] private string _selectedLogoAnchor = "По центру";
     [ObservableProperty] private string _logoOffsetX = "2";
     [ObservableProperty] private string _logoOffsetY = "2";
@@ -184,21 +183,16 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     partial void OnLogoWidthChanged(string value)
     {
-        if (_updatingLogoSize || !LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
+        if (_updatingLogoSize || string.IsNullOrWhiteSpace(LogoPath)) return;
         UpdateLogoHeightFromWidth(value);
     }
 
     partial void OnLogoHeightChanged(string value)
     {
-        if (_updatingLogoSize || !LogoKeepAspectRatio || string.IsNullOrWhiteSpace(LogoPath)) return;
+        if (_updatingLogoSize || string.IsNullOrWhiteSpace(LogoPath)) return;
         UpdateLogoWidthFromHeight(value);
     }
 
-    partial void OnLogoKeepAspectRatioChanged(bool value)
-    {
-        if (value)
-            CaptureLogoAspectRatio();
-    }
 
     // ==== Свойства: Поворот ====
     [ObservableProperty] private double _selectedRotationAngle = 0;
@@ -224,6 +218,12 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _isDarkTheme;
     [ObservableProperty] private double _previewZoom = 1.0;
+    [ObservableProperty] private double _previewPanX;
+    [ObservableProperty] private double _previewPanY;
+    private Point _previewDragStart;
+    private double _previewPanStartX;
+    private double _previewPanStartY;
+    private bool _previewDragging;
 
     public ObservableCollection<LayerViewModel> Layers { get; } = new();
 
@@ -392,6 +392,28 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         {
             AppLogger.Warn("Logo aspect: " + ex.Message);
         }
+    }
+
+    public void StartPreviewDrag(Point point)
+    {
+        _previewDragging = true;
+        _previewDragStart = point;
+        _previewPanStartX = PreviewPanX;
+        _previewPanStartY = PreviewPanY;
+    }
+
+    public void MovePreviewDrag(Point point)
+    {
+        if (!_previewDragging) return;
+        PreviewPanX = _previewPanStartX + point.X - _previewDragStart.X;
+        PreviewPanY = _previewPanStartY + point.Y - _previewDragStart.Y;
+    }
+
+    public void EndPreviewDrag() => _previewDragging = false;
+
+    public void ZoomByWheel(int delta)
+    {
+        PreviewZoom = Math.Clamp(Math.Round(PreviewZoom + (delta > 0 ? 0.05 : -0.05), 2), 0.25, 4.0);
     }
 
     private void BrowseFont()
@@ -640,7 +662,6 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             : LogoFormat.Png;
         t.Logo.WidthMm = Parse(LogoWidth, 12);
         t.Logo.HeightMm = Parse(LogoHeight, 12);
-        t.Logo.KeepAspectRatio = LogoKeepAspectRatio;
         t.Logo.Anchor = SelectedLogoAnchor switch
         {
             "Сверху по центру" => LogoAnchor.TopCenter,
@@ -675,10 +696,10 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         _project.Layout.CopiesPerRow = perRow;
 
         // Цвета слоёв
-        SetLayerColor(LayerKind.Cut, SelectedCutColor.Hex);
-        SetLayerColor(LayerKind.Text, SelectedTextColor.Hex);
-        SetLayerColor(LayerKind.Logo, SelectedLogoColor.Hex);
-        SetLayerColor(LayerKind.Hole, SelectedHoleColor.Hex);
+        SetLayerColor(LayerKind.Cut, "#FF0000");
+        SetLayerColor(LayerKind.Text, "#000000");
+        SetLayerColor(LayerKind.Logo, "#000000");
+        SetLayerColor(LayerKind.Hole, "#FF0000");
 
         _project.DataSourcePath = File.Exists(DataFilePath) ? DataFilePath : null;
     }
@@ -781,7 +802,6 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         LogoPath = t.Logo.SourcePath ?? "";
         LogoWidth = t.Logo.WidthMm.ToString("0.##");
         LogoHeight = t.Logo.HeightMm.ToString("0.##");
-        LogoKeepAspectRatio = t.Logo.KeepAspectRatio;
         SelectedLogoAnchor = t.Logo.Anchor switch
         {
             LogoAnchor.TopCenter => "Сверху по центру",

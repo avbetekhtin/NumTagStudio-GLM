@@ -136,7 +136,6 @@ public class LogoSettings : ObservableObject
     private string? _embeddedDataBase64;
     private LogoFormat _format;
     private double _widthMm = 12.0;
-    private bool _keepAspectRatio = true;
     private double _heightMm = 12.0;
     private LogoAnchor _anchor = LogoAnchor.Center;
     private double _offsetXMm;
@@ -150,7 +149,6 @@ public class LogoSettings : ObservableObject
     public LogoFormat Format { get => _format; set => SetProperty(ref _format, value); }
     public double WidthMm { get => _widthMm; set => SetProperty(ref _widthMm, value); }
     public double HeightMm { get => _heightMm; set => SetProperty(ref _heightMm, value); }
-    public bool KeepAspectRatio { get => _keepAspectRatio; set => SetProperty(ref _keepAspectRatio, value); }
     public LogoAnchor Anchor { get => _anchor; set => SetProperty(ref _anchor, value); }
     public double OffsetXMm { get => _offsetXMm; set => SetProperty(ref _offsetXMm, value); }
     public double OffsetYMm { get => _offsetYMm; set => SetProperty(ref _offsetYMm, value); }
