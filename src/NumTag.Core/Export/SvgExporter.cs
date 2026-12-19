@@ -12,10 +12,12 @@ public class SvgExporter
 {
     public void Export(List<ExportPage> pages, string path, double sheetWidthMm, double sheetHeightMm)
     {
+        var pageCount = Math.Max(1, pages.Count);
+        var documentHeightMm = sheetHeightMm * pageCount;
         var sb = new StringBuilder();
         sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-        sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(sheetHeightMm)}mm\" " +
-                      $"viewBox=\"0 0 {Fmt(sheetWidthMm)} {Fmt(sheetHeightMm)}\">");
+        sb.AppendLine($"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{Fmt(sheetWidthMm)}mm\" height=\"{Fmt(documentHeightMm)}mm\" " +
+                      $"viewBox=\"0 0 {Fmt(sheetWidthMm)} {Fmt(documentHeightMm)}\">");
 
         var embeddedFonts = pages.SelectMany(page => page.Texts)
             .Select(text => text.FontFamily)
@@ -42,15 +44,17 @@ public class SvgExporter
                 sb.AppendLine($"  <!-- Лист {i + 1} -->");
 
             var page = pages[i];
+            var pageOffsetY = i * sheetHeightMm;
+            sb.AppendLine($"  <g id=\"page-{i + 1}\" data-page=\"{i + 1}\" transform=\"translate(0 {Fmt(pageOffsetY)})\">");
             foreach (var group in page.Paths.GroupBy(p => p.LayerName))
             {
-                sb.AppendLine($"  <g id=\"{Escape(group.Key)}\" data-layer=\"{Escape(group.Key)}\">");
+                sb.AppendLine($"    <g id=\"page-{i + 1}-{Escape(group.Key)}\" data-layer=\"{Escape(group.Key)}\">");
                 foreach (var p in group)
                 {
-                    sb.Append("    ");
+                    sb.Append("      ");
                     sb.AppendLine(BuildPath(p));
                 }
-                sb.AppendLine("  </g>");
+                sb.AppendLine("    </g>");
             }
 
             // Текст: выравнивание через text-anchor (middle/start/end)
@@ -65,7 +69,7 @@ public class SvgExporter
                 var boldAttr = t.Bold ? " font-weight=\"bold\"" : "";
                 var italicAttr = t.Italic ? " font-style=\"italic\"" : "";
                 var fontFamily = embeddedFonts.FirstOrDefault(font => string.Equals(font.Path, t.FontFamily, StringComparison.OrdinalIgnoreCase))?.Family ?? t.FontFamily;
-                sb.AppendLine($"  <text x=\"{Fmt(t.Position.X)}\" y=\"{Fmt(t.Position.Y)}\" " +
+                sb.AppendLine($"    <text x=\"{Fmt(t.Position.X)}\" y=\"{Fmt(t.Position.Y)}\" " +
                               $"font-size=\"{Fmt(t.SizeMm)}\" font-family=\"{Escape(fontFamily)}\"{boldAttr}{italicAttr} " +
                               $"text-anchor=\"{anchor}\" fill=\"{t.ColorHex}\" data-layer=\"{Escape(t.LayerName)}\">{Escape(t.Content)}</text>");
             }
@@ -81,7 +85,7 @@ public class SvgExporter
                     var encodedSvg = Convert.ToBase64String(Encoding.UTF8.GetBytes(svgContent));
                     var svgOpacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
                     var svgHref = $"data:image/svg+xml;base64,{encodedSvg}";
-                    sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"{svgHref}\" xlink:href=\"{svgHref}\" preserveAspectRatio=\"none\"/>");
+                    sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"{svgHref}\" xlink:href=\"{svgHref}\" preserveAspectRatio=\"none\"/>");
                     continue;
                 }
 
@@ -95,11 +99,13 @@ public class SvgExporter
                 var base64 = Convert.ToBase64String(File.ReadAllBytes(img.SourcePath));
                 var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
                 var imageHref = $"data:{mime};base64,{base64}";
-                sb.AppendLine($"  <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +
+                sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +
                               $"width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"" +
                               $"{opacityAttr} data-layer=\"{Escape(img.LayerName)}\" " +
                               $"href=\"{imageHref}\" xlink:href=\"{imageHref}\" preserveAspectRatio=\"none\"/>");
             }
+
+            sb.AppendLine("  </g>");
         }
 
         sb.AppendLine("</svg>");
