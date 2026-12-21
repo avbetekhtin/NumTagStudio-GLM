@@ -32,6 +32,12 @@ public class ExportOptions
 
     /// <summary>Многостраничный PDF (по листам).</summary>
     public bool MultiPage { get; set; } = true;
+
+    /// <summary>
+    /// Готовый base64 PNG, заменяющий логотип при экспорте (нормализация SVG/WebP
+    /// и слишком крупных растров в Corel-совместимый PNG). Заполняется уровнем App.
+    /// </summary>
+    public string? LogoPngOverrideBase64 { get; set; }
 }
 
 /// <summary>Одна страница раскладки с готовой геометрией для экспорта.</summary>
@@ -64,6 +70,9 @@ public class ExportImage
     public required double Opacity { get; init; }
     public required string LayerName { get; init; }
     public required string LayerColorHex { get; init; }
+
+    /// <summary>Нормализованный PNG (base64), заменяющий исходный логотип при экспорте.</summary>
+    public string? NormalizedPngBase64 { get; init; }
 }
 
 /// <summary>
@@ -132,7 +141,7 @@ public class SheetGeometryBuilder
 
                 if (options.IncludeLogo && (!string.IsNullOrEmpty(template.Logo.SourcePath) || !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64)))
                 {
-                    var img = BuildLogo(template, toSheet);
+                    var img = BuildLogo(template, toSheet, options.LogoPngOverrideBase64);
                     if (img != null)
                         exportPage.Images.Add(img);
                 }
@@ -150,8 +159,8 @@ public class SheetGeometryBuilder
         return pages;
     }
 
-    /// <summary>Логотип бирки в координатах листа.</summary>
-    private static ExportImage? BuildLogo(TagTemplate template, Matrix2D toSheet)
+    /// <summary>Логотип бирки в координатах листа. При наличии override — как Corel-совместимый PNG.</summary>
+    private static ExportImage? BuildLogo(TagTemplate template, Matrix2D toSheet, string? pngOverrideBase64)
     {
         var (x, y, lw, lh) = GetLogoRect(template);
         var rect = new Rect(x, y, lw, lh);
@@ -164,7 +173,10 @@ public class SheetGeometryBuilder
             Format = template.Logo.Format,
             Opacity = template.Logo.Opacity,
             LayerName = "LOGO",
-            LayerColorHex = "#1E5AFF"
+            LayerColorHex = "#1E5AFF",
+            // Override подставляется при экспорте: любые исходники (SVG, крупный растр)
+            // уже приведены к Corel-совместимому PNG печатного качества.
+            NormalizedPngBase64 = string.IsNullOrEmpty(pngOverrideBase64) ? null : pngOverrideBase64
         };
     }
 

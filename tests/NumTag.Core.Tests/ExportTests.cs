@@ -85,11 +85,17 @@ public class ExportTests : IDisposable
 
         var content = File.ReadAllText(path);
         Assert.Contains("<image", content);
+        // CorelDRAW читает только xlink:href — data-URI должен идти именно в нём.
+        Assert.Contains("xlink:href=\"data:image/png;base64,", content);
+        // Дубль href (SVG 2.0) не пишем: он удваивает размер файла и не нужен Corel.
+        Assert.DoesNotContain(" href=\"data:", content);
     }
 
     [Fact]
-    public void SvgExport_EmbeddedSvgLogoIsBehindTextAndKeepsAspectRatio()
+    public void SvgExport_SvgLogoWithoutNormalizationIsSkipped()
     {
+        // CorelDRAW не читает data:image/svg+xml внутри <image>: без нормализации
+        // такой логотип молча пропадал при импорте. Теперь он не пишется вовсе.
         var project = new TagProject();
         project.Template.Logo.SourcePath = null;
         project.Template.Logo.Format = LogoFormat.Svg;
@@ -99,11 +105,40 @@ public class ExportTests : IDisposable
         var batch = new[] { new TagData { Index = 0 } };
         var layout = new SheetLayoutEngine().Layout(project, batch);
         var pages = SheetGeometryBuilder.Build(project, layout, new ExportOptions());
-        var path = Path.Combine(_dir, "embedded-logo.svg");
+        var path = Path.Combine(_dir, "svg-logo-no-override.svg");
         new SvgExporter().Export(pages, path, 210, 297);
 
         var content = File.ReadAllText(path);
+        Assert.DoesNotContain("<image", content);
+        Assert.DoesNotContain("image/svg+xml", content);
+        XDocument.Load(path);
+    }
+
+    [Fact]
+    public void SvgExport_SvgLogoWithPngOverrideIsEmbedded()
+    {
+        // Нормализация на уровне App подменяет SVG-логотип Corel-совместимым PNG.
+        var project = new TagProject();
+        project.Template.Logo.SourcePath = null;
+        project.Template.Logo.Format = LogoFormat.Svg;
+        project.Template.Logo.EmbeddedDataBase64 = Convert.ToBase64String(
+            System.Text.Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 50\"><rect width=\"100\" height=\"50\"/></svg>"));
+
+        var options = new ExportOptions
+        {
+            LogoPngOverrideBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjy9QgAAAABJRU5ErkJggg=="
+        };
+        var batch = new[] { new TagData { Index = 0 } };
+        var layout = new SheetLayoutEngine().Layout(project, batch);
+        var pages = SheetGeometryBuilder.Build(project, layout, options);
+        var path = Path.Combine(_dir, "svg-logo-override.svg");
+        new SvgExporter().Export(pages, path, 210, 297);
+
+        var content = File.ReadAllText(path);
+        // Логотип выводится до текста, чтобы номер оставался читаемым.
         Assert.True(content.IndexOf("<image", StringComparison.Ordinal) < content.IndexOf("<text", StringComparison.Ordinal));
+        Assert.Contains("xlink:href=\"data:image/png;base64,", content);
+        Assert.DoesNotContain(" href=\"data:", content);
         Assert.Contains("preserveAspectRatio=\"xMidYMid meet\"", content);
         XDocument.Load(path);
     }

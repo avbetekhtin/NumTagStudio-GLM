@@ -511,6 +511,16 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         if (dlg.ShowDialog(_window) != true) return;
 
         var options = new ExportOptions();
+
+        // Нормализация логотипа: Corel-совместимый PNG печатного качества.
+        // Без него SVG-логотип в SVG-экспорте молча терялся при импорте в CorelDRAW.
+        LogoNormalizationResult? logoNormalization = null;
+        if (options.IncludeLogo && (!string.IsNullOrEmpty(_project.Template.Logo.SourcePath) || !string.IsNullOrEmpty(_project.Template.Logo.EmbeddedDataBase64)))
+        {
+            logoNormalization = LogoNormalizer.Normalize(_project.Template.Logo);
+            options.LogoPngOverrideBase64 = logoNormalization.PngBase64;
+        }
+
         var pages = SheetGeometryBuilder.Build(_project, _layout, options);
         var (sw, sh) = _project.Sheet.GetSizeMm();
 
@@ -527,8 +537,14 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             }
 
             AppLogger.Info($"Exported to {dlg.FileName}");
-            UpdateStatus($"Экспортировано: {dlg.FileName}");
-            MessageBox.Show(_window, $"Файл сохранён:\n{dlg.FileName}", "Экспорт завершён",
+            var status = $"Экспортировано: {dlg.FileName}";
+            if (logoNormalization?.Warning is { } logoWarning)
+            {
+                AppLogger.Warn("Logo normalization: " + logoWarning);
+                status += $"\nПредупреждение: {logoWarning}";
+            }
+            UpdateStatus(status);
+            MessageBox.Show(_window, $"Файл сохранён:\n{dlg.FileName}{(logoNormalization?.Warning is null ? "" : $"\n\nПредупреждение: {logoNormalization.Warning}")}", "Экспорт завершён",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)

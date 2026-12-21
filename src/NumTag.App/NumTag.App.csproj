@@ -10,7 +10,7 @@
     <RootNamespace>NumTag.App</RootNamespace>
     <ApplicationIcon>Assets\favicon.ico</ApplicationIcon>
     <!-- Номер сборки: инкрементируется при каждой корректировке (см. NumTag.Core/AppInfo.cs) -->
-    <Version>1.0.18</Version>
+    <Version>1.0.20</Version>
   </PropertyGroup>
 
   <ItemGroup>

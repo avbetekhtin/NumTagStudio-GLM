@@ -1,6 +1,5 @@
 using System.Text;
-using System.Xml;
-using NumTag.Core.Document;
+using System.Xml;using NumTag.Core.Document;
 using NumTag.Core.Geometry;
 
 namespace NumTag.Core.Export;
@@ -58,37 +57,30 @@ public class SvgExporter
                 sb.AppendLine("    </g>");
             }
 
-            // Логотипы выводятся до текста, чтобы номер оставался читаемым.
+            // Логотипы: всегда Corel-совместимый PNG в data-URI (SVG/WebP/крупные растры
+            // нормализуются на уровне App). xlink:href обязателен: парсер SVG в CorelDRAW
+            // не читает SVG 2.0 href без xlink-пространства.
             foreach (var img in page.Images)
             {
-                var embeddedBytes = string.IsNullOrEmpty(img.EmbeddedDataBase64) ? null : Convert.FromBase64String(img.EmbeddedDataBase64);
-                var sourcePath = img.SourcePath ?? string.Empty;
-                if (embeddedBytes is null && !File.Exists(sourcePath)) continue;
-                var extension = Path.GetExtension(sourcePath);
-                if (img.Format == LogoFormat.Svg || extension.Equals(".svg", StringComparison.OrdinalIgnoreCase))
+                var pngBase64 = img.NormalizedPngBase64;
+                if (pngBase64 is null)
                 {
-                    var svgContent = embeddedBytes is null ? File.ReadAllText(sourcePath, Encoding.UTF8) : Encoding.UTF8.GetString(embeddedBytes);
-                    var encodedSvg = Convert.ToBase64String(Encoding.UTF8.GetBytes(svgContent));
-                    var svgOpacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
-                    var svgHref = $"data:image/svg+xml;base64,{encodedSvg}";
-                    sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{svgOpacityAttr} data-layer=\"{Escape(img.LayerName)}\" href=\"{svgHref}\" xlink:href=\"{svgHref}\" preserveAspectRatio=\"xMidYMid meet\"/>");
-                    continue;
+                    var sourcePath = img.SourcePath ?? string.Empty;
+                    var isRasterPng = img.Format != LogoFormat.Svg
+                        && !Path.GetExtension(sourcePath).Equals(".svg", StringComparison.OrdinalIgnoreCase);
+                    var embeddedBytes = string.IsNullOrEmpty(img.EmbeddedDataBase64) ? null : Convert.FromBase64String(img.EmbeddedDataBase64);
+
+                    pngBase64 = isRasterPng
+                        ? Convert.ToBase64String(embeddedBytes ?? (File.Exists(sourcePath) ? File.ReadAllBytes(sourcePath) : Array.Empty<byte>()))
+                        : null;
                 }
 
-                var imageExtension = Path.GetExtension(sourcePath).ToLowerInvariant();
-                var mime = imageExtension switch
-                {
-                    ".jpg" or ".jpeg" => "image/jpeg",
-                    ".webp" => "image/webp",
-                    _ => "image/png"
-                };
-                var base64 = Convert.ToBase64String(embeddedBytes ?? File.ReadAllBytes(sourcePath));
+                if (string.IsNullOrEmpty(pngBase64))
+                    continue; // SVG/WebP-исходник без нормализации в SVG не пишем: Corel его не читает
+
                 var opacityAttr = Math.Abs(img.Opacity - 1.0) > 0.001 ? $" opacity=\"{Fmt(img.Opacity)}\"" : "";
-                var imageHref = $"data:{mime};base64,{base64}";
-                sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" " +
-                              $"width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"" +
-                              $"{opacityAttr} data-layer=\"{Escape(img.LayerName)}\" " +
-                              $"href=\"{imageHref}\" xlink:href=\"{imageHref}\" preserveAspectRatio=\"xMidYMid meet\"/>");
+                var dataUri = $"data:image/png;base64,{pngBase64}";
+                sb.AppendLine($"    <image x=\"{Fmt(img.Rect.X)}\" y=\"{Fmt(img.Rect.Y)}\" width=\"{Fmt(img.Rect.Width)}\" height=\"{Fmt(img.Rect.Height)}\"{opacityAttr} data-layer=\"{Escape(img.LayerName)}\" xlink:href=\"{dataUri}\" preserveAspectRatio=\"xMidYMid meet\"/>");
             }
 
             // Текст выводится поверх логотипа.
