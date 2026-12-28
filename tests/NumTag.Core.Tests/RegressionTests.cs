@@ -231,6 +231,9 @@ public class RegressionTests : IDisposable
     public void ResetNumberingPerSheet_Works()
     {
         var project = new TagProject { TagCount = 30 };
+        project.Sheet.Format = SheetFormat.A4;
+        project.Template.WidthMm = 50;
+        project.Template.HeightMm = 25;
         project.Layout.ResetNumberingPerSheet = true;
         var layout = new SheetLayoutEngine().Layout(project, BatchGenerator.Generate(project));
         Assert.Equal(2, layout.Pages.Count);
@@ -238,6 +241,23 @@ public class RegressionTests : IDisposable
         Assert.Equal(1, firstOnSecond.Number);
         Assert.Equal("1", PlaceholderResolver.Resolve("{{number}}", firstOnSecond, project.Template.Number));
         Assert.Equal(27, layout.Pages[0].Tags[^1].Data.Number);
+    }
+
+    [Fact]
+    public void Defaults_MatchSpecification()
+    {
+        var project = new TagProject();
+        Assert.Equal(50, project.Template.WidthMm);
+        Assert.Equal(70, project.Template.HeightMm);
+        Assert.Equal(20, project.Template.CornerRadiusMm);
+        Assert.Equal(15, project.Template.Hole.Diameter);
+        Assert.True(project.Template.Hole.OffsetFromEdge >= project.Template.Hole.Diameter / 2);
+        Assert.Equal(SheetFormat.Custom, project.Sheet.Format);
+        var (w, h) = project.Sheet.GetSizeMm();
+        Assert.Equal(1220, w);
+        Assert.Equal(610, h);
+        Assert.Equal("#FF0000", project.Layers.Single(l => l.Kind == LayerKind.Cut).ColorHex);
+        Assert.Equal("#FF0000", project.Layers.Single(l => l.Kind == LayerKind.Hole).ColorHex);
     }
 
     [Fact]
@@ -266,7 +286,7 @@ public class RegressionTests : IDisposable
     }
 
     [Fact]
-    public void Svg_RotatesTextAndImage_AndAppliesTextStyling()
+    public void Svg_ConvertsTextAndLogoToVectorCurves()
     {
         var project = new TagProject { TagCount = 1 };
         project.Layout.Rotation = 90;
@@ -283,22 +303,40 @@ public class RegressionTests : IDisposable
 
         var options = new ExportOptions { TextMeasurer = new FixedTextMeasurer(10) };
         var pages = BuildPages(project, options: options);
+        var text = Assert.Single(pages[0].Texts);
+        Assert.True(text.SizeMm < 20, "Автоподгонка должна уменьшить кегль длинного номера.");
+        Assert.Equal(3, text.LetterSpacingMm);
+        Assert.True(text.Underline);
+        Assert.True(text.StrikeThrough);
+        Assert.Equal(90, text.RotationDeg);
+        var image = Assert.Single(pages[0].Images);
+        Assert.Equal(90, image.RotationDeg);
+        Assert.Equal(20, image.Rect.Width, 3);
+        Assert.Equal(6, image.Rect.Height, 3);
+
         var path = Path.Combine(_dir, "rotation.svg");
         new SvgExporter().Export(pages, path, 210, 297);
+        var content = File.ReadAllText(path);
         var doc = XDocument.Load(path);
-        var image = doc.Descendants().First(e => e.Name.LocalName == "image");
-        var text = doc.Descendants().First(e => e.Name.LocalName == "text");
+        var elements = doc.Descendants().ToList();
+        Assert.DoesNotContain(elements, e => e.Name.LocalName is "image" or "text");
+        Assert.DoesNotContain("data:image", content);
 
-        Assert.Contains("rotate(90", image.Attribute("transform")?.Value);
-        Assert.Equal("20", image.Attribute("width")?.Value);
-        Assert.Equal("6", image.Attribute("height")?.Value);
-        Assert.Contains("rotate(90", text.Attribute("transform")?.Value);
-        Assert.Equal("3", text.Attribute("letter-spacing")?.Value);
-        Assert.Contains("underline", text.Attribute("text-decoration")?.Value);
-        Assert.Contains("line-through", text.Attribute("text-decoration")?.Value);
-        // Длинное число при ширине 60 мм в области 46 мм должно быть уменьшено.
-        Assert.NotEqual("20", text.Attribute("font-size")?.Value);
-        Assert.True(double.Parse(text.Attribute("font-size")!.Value, System.Globalization.CultureInfo.InvariantCulture) < 20);
+        var textGroup = elements.First(e =>
+            e.Name.LocalName == "g" && e.Attribute("data-layer")?.Value == "TEXT");
+        Assert.Contains("rotate(90", textGroup.Attribute("transform")?.Value);
+        var textPaths = textGroup.Elements().Where(e => e.Name.LocalName == "path").ToList();
+        Assert.True(textPaths.Count >= 2, "Ожидались контуры текста и линия декорации.");
+        Assert.Contains(textPaths, p =>
+            string.Equals(p.Attribute("fill")?.Value, "#000000", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(textPaths, p =>
+            string.Equals(p.Attribute("stroke")?.Value, "#000000", StringComparison.OrdinalIgnoreCase));
+
+        var logoGroup = elements.First(e =>
+            e.Name.LocalName == "g" && e.Attribute("data-layer")?.Value == "LOGO");
+        var logoPaths = logoGroup.Elements().Where(e => e.Name.LocalName == "path").ToList();
+        Assert.NotEmpty(logoPaths);
+        Assert.All(logoPaths, p => Assert.False(string.IsNullOrWhiteSpace(p.Attribute("d")?.Value)));
     }
 
     [Fact]
@@ -315,14 +353,19 @@ public class RegressionTests : IDisposable
         var doc = XDocument.Load(path);
 
         Assert.DoesNotContain(doc.Descendants(), e => e.Attribute("data-layer")?.Value == "CUT");
-        var image = doc.Descendants().First(e => e.Name.LocalName == "image");
-        Assert.Equal("Бренд", image.Attribute("data-layer")?.Value);
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName is "image" or "text");
+        var logoGroup = doc.Descendants().First(e =>
+            e.Name.LocalName == "g" && e.Attribute("data-layer")?.Value == "Бренд");
+        Assert.NotEmpty(logoGroup.Elements().Where(e => e.Name.LocalName == "path"));
     }
 
     [Fact]
     public void Dxf_ContainsPathsTextsAndImages_WithoutPageOverlap()
     {
         var project = new TagProject { TagCount = 48 };
+        project.Sheet.Format = SheetFormat.A4;
+        project.Template.WidthMm = 50;
+        project.Template.HeightMm = 25;
         project.Template.Logo.Format = LogoFormat.Png;
         project.Template.Logo.EmbeddedDataBase64 = Png1x1Base64;
         var pages = BuildPages(project);
@@ -345,6 +388,9 @@ public class RegressionTests : IDisposable
     public void Eps_UsesVectorOutlinesAndStacksPages()
     {
         var project = new TagProject { TagCount = 48 };
+        project.Sheet.Format = SheetFormat.A4;
+        project.Template.WidthMm = 50;
+        project.Template.HeightMm = 25;
         project.Template.Logo.Format = LogoFormat.Png;
         project.Template.Logo.EmbeddedDataBase64 = Png1x1Base64;
         var pages = BuildPages(project);

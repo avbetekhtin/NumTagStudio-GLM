@@ -27,6 +27,9 @@ public class PdfExportTests : IDisposable
     private static List<ExportPage> BuildPages(int count)
     {
         var project = new TagProject { TagCount = count };
+        project.Sheet.Format = SheetFormat.A4;
+        project.Template.WidthMm = 50;
+        project.Template.HeightMm = 25;
         var layout = new SheetLayoutEngine().Layout(project, BatchGenerator.Generate(project));
         return SheetGeometryBuilder.Build(project, layout, new ExportOptions());
     }

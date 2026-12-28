@@ -12,6 +12,8 @@ namespace NumTag.Core.Tests;
 public class ExportTests : IDisposable
 {
     private readonly string _dir;
+    private const string ValidPngBase64 =
+        "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAFElEQVR4nGO8IyfHAANMcBYDAwMAG0wBHEGLozIAAAAASUVORK5CYII=";
 
     public ExportTests()
     {
@@ -51,30 +53,35 @@ public class ExportTests : IDisposable
     }
 
     [Fact]
-    public void SvgExport_ContainsTextElement()
+    public void SvgExport_ConvertsTextToCurves()
     {
-        // Регрессия 1.0.5: текст (номер) должен попадать в экспорт
+        // Текст в SVG должен быть векторными контурами, а не <text>.
         var project = new TagProject();
-        var batch = Enumerable.Range(0, 3).Select(i => new TagData { Index = i }).ToList();
+        var batch = Enumerable.Range(0, 3).Select(i => new TagData { Index = i, Number = i + 1 }).ToList();
         var layout = new SheetLayoutEngine().Layout(project, batch);
         var pages = SheetGeometryBuilder.Build(project, layout, new ExportOptions());
         var path = Path.Combine(_dir, "text.svg");
         new SvgExporter().Export(pages, path, 210, 297);
 
-        var content = File.ReadAllText(path);
-        Assert.Contains("<text", content);
-        Assert.Contains("text-anchor", content); // выравнивание текста
+        var doc = XDocument.Load(path);
+        var elements = doc.Descendants().ToList();
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "text");
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "image");
+        var textGroup = elements.FirstOrDefault(e =>
+            e.Name.LocalName == "g" && e.Attribute("data-layer")?.Value == "TEXT");
+        Assert.NotNull(textGroup);
+        Assert.NotEmpty(textGroup!.Elements().Where(e => e.Name.LocalName == "path"));
+        Assert.Contains(elements, e => e.Name.LocalName == "path" &&
+                                     string.Equals(e.Attribute("fill")?.Value, "#000000", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public void SvgExport_ContainsLogoWhenSet()
+    public void SvgExport_VectorizesRasterLogo()
     {
-        // Регрессия 1.0.5: логотип должен попадать в экспорт
+        // Растровый логотип должен превращаться в векторные path, без <image>.
         var project = new TagProject();
         var png = Path.Combine(_dir, "logo.png");
-        // Минимальный валидный PNG 1x1
-        File.WriteAllBytes(png, Convert.FromBase64String(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjy9QgAAAABJRU5ErkJggg=="));
+        File.WriteAllBytes(png, Convert.FromBase64String(ValidPngBase64));
 
         project.Template.Logo.SourcePath = png;
         var batch = Enumerable.Range(0, 1).Select(i => new TagData { Index = i }).ToList();
@@ -84,11 +91,17 @@ public class ExportTests : IDisposable
         new SvgExporter().Export(pages, path, 210, 297);
 
         var content = File.ReadAllText(path);
-        Assert.Contains("<image", content);
-        // CorelDRAW читает только xlink:href — data-URI должен идти именно в нём.
-        Assert.Contains("xlink:href=\"data:image/png;base64,", content);
-        // Дубль href (SVG 2.0) не пишем: он удваивает размер файла и не нужен Corel.
-        Assert.DoesNotContain(" href=\"data:", content);
+        var doc = XDocument.Load(path);
+        var elements = doc.Descendants().ToList();
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "image");
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "text");
+        Assert.DoesNotContain("data:image", content);
+        var logoGroup = elements.FirstOrDefault(e =>
+            e.Name.LocalName == "g" && e.Attribute("data-layer")?.Value == "LOGO");
+        Assert.NotNull(logoGroup);
+        var logoPaths = logoGroup!.Elements().Where(e => e.Name.LocalName == "path").ToList();
+        Assert.NotEmpty(logoPaths);
+        Assert.All(logoPaths, p => Assert.False(string.IsNullOrWhiteSpace(p.Attribute("d")?.Value)));
     }
 
     [Fact]
@@ -111,13 +124,15 @@ public class ExportTests : IDisposable
         var content = File.ReadAllText(path);
         Assert.DoesNotContain("<image", content);
         Assert.DoesNotContain("image/svg+xml", content);
+        Assert.DoesNotContain("<text", content);
+        Assert.DoesNotContain("data-layer=\"LOGO\"", content);
         XDocument.Load(path);
     }
 
     [Fact]
-    public void SvgExport_SvgLogoWithPngOverrideIsEmbedded()
+    public void SvgExport_SvgLogoWithPngOverrideIsVectorized()
     {
-        // Нормализация на уровне App подменяет SVG-логотип Corel-совместимым PNG.
+        // App нормализует SVG-логотип в PNG, который экспортёр трассирует в вектор.
         var project = new TagProject();
         project.Template.Logo.SourcePath = null;
         project.Template.Logo.Format = LogoFormat.Svg;
@@ -126,7 +141,7 @@ public class ExportTests : IDisposable
 
         var options = new ExportOptions
         {
-            LogoPngOverrideBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjy9QgAAAABJRU5ErkJggg=="
+            LogoPngOverrideBase64 = ValidPngBase64
         };
         var batch = new[] { new TagData { Index = 0 } };
         var layout = new SheetLayoutEngine().Layout(project, batch);
@@ -135,12 +150,15 @@ public class ExportTests : IDisposable
         new SvgExporter().Export(pages, path, 210, 297);
 
         var content = File.ReadAllText(path);
+        var doc = XDocument.Load(path);
+        var elements = doc.Descendants().ToList();
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "image");
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "text");
+        Assert.DoesNotContain("data:image", content);
+        Assert.Contains(elements, e => e.Name.LocalName == "g" && e.Attribute("data-layer")?.Value == "LOGO");
         // Логотип выводится до текста, чтобы номер оставался читаемым.
-        Assert.True(content.IndexOf("<image", StringComparison.Ordinal) < content.IndexOf("<text", StringComparison.Ordinal));
-        Assert.Contains("xlink:href=\"data:image/png;base64,", content);
-        Assert.DoesNotContain(" href=\"data:", content);
-        Assert.Contains("preserveAspectRatio=\"xMidYMid meet\"", content);
-        XDocument.Load(path);
+        Assert.True(content.IndexOf("data-layer=\"LOGO\"", StringComparison.Ordinal) <
+                    content.IndexOf("data-layer=\"TEXT\"", StringComparison.Ordinal));
     }
 
     private static int tag_count(List<ExportPage> pages) => pages.Sum(p => p.Paths.Count);

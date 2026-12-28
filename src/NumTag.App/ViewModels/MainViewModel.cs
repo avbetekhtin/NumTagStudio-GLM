@@ -178,10 +178,10 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     // ==== Свойства: Форма ====
     [ObservableProperty] private string _tagWidth = "50";
-    [ObservableProperty] private string _tagHeight = "25";
+    [ObservableProperty] private string _tagHeight = "70";
     [ObservableProperty] private string _selectedShape = "Скруглённый прямоугольник";
     [ObservableProperty] private string _selectedCornerStyle = "Скругление";
-    [ObservableProperty] private string _cornerSize = "3";
+    [ObservableProperty] private string _cornerSize = "20";
     [ObservableProperty] private bool _individualCorners;
     [ObservableProperty] private string _selectedCornerStyleTR = "Скругление";
     [ObservableProperty] private string _selectedCornerStyleBR = "Скругление";
@@ -190,11 +190,11 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
 
     // ==== Свойства: Отверстие ====
     [ObservableProperty] private string _selectedHoleKind = "Круглое";
-    [ObservableProperty] private string _holeDiameter = "4";
+    [ObservableProperty] private string _holeDiameter = "15";
     [ObservableProperty] private string _holeWidth = "8";
     [ObservableProperty] private string _holeHeight = "3";
     [ObservableProperty] private string _selectedHolePosition = "Сверху по центру";
-    [ObservableProperty] private string _holeOffset = "2.5";
+    [ObservableProperty] private string _holeOffset = "10";
     [ObservableProperty] private string _holeCustomX = "0";
     [ObservableProperty] private string _holeCustomY = "0";
 
@@ -248,13 +248,13 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private string _rotationCustom = "0";
 
     // ==== Свойства: Лист ====
-    [ObservableProperty] private string _sheetWidth = "210";
-    [ObservableProperty] private string _sheetHeight = "297";
+    [ObservableProperty] private string _sheetWidth = "1220";
+    [ObservableProperty] private string _sheetHeight = "610";
     [ObservableProperty] private string _sheetMargin = "10";
     [ObservableProperty] private string _spacingX = "3";
     [ObservableProperty] private string _copiesPerRow = "0";
     [ObservableProperty] private string _spacingY = "3";
-    [ObservableProperty] private string _selectedSheetFormat = "A4";
+    [ObservableProperty] private string _selectedSheetFormat = "Custom";
     [ObservableProperty] private string _selectedSheetOrientation = "Книжная";
     [ObservableProperty] private string _selectedLayoutMode = "Сетка";
     [ObservableProperty] private bool _autoRotate90;
@@ -264,7 +264,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     [ObservableProperty] private SpotColorItem _selectedCutColor = new("Красный", "#FF0000");
     [ObservableProperty] private SpotColorItem _selectedTextColor = new("Чёрный", "#000000");
     [ObservableProperty] private SpotColorItem _selectedLogoColor = new("Синий", "#1E5AFF");
-    [ObservableProperty] private SpotColorItem _selectedHoleColor = new("Зелёный", "#00AA00");
+    [ObservableProperty] private SpotColorItem _selectedHoleColor = new("Красный", "#FF0000");
 
     // ==== Прочее ====
     [ObservableProperty] private string _dataFilePath = "";
@@ -1380,7 +1380,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             SelectedCutColor = SpotColors.FirstOrDefault(c => c.Hex == GetLayerColor(LayerKind.Cut)) ?? SpotColors[0];
             SelectedTextColor = SpotColors.FirstOrDefault(c => c.Hex == GetLayerColor(LayerKind.Text)) ?? SpotColors[1];
             SelectedLogoColor = SpotColors.FirstOrDefault(c => c.Hex == GetLayerColor(LayerKind.Logo)) ?? SpotColors[2];
-            SelectedHoleColor = SpotColors.FirstOrDefault(c => c.Hex == GetLayerColor(LayerKind.Hole)) ?? SpotColors[4];
+            SelectedHoleColor = SpotColors.FirstOrDefault(c => c.Hex == GetLayerColor(LayerKind.Hole)) ?? SpotColors[0];
 
             Layers.Clear();
             foreach (var l in _project.Layers)

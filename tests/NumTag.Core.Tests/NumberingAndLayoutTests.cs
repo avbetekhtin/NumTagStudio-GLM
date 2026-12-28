@@ -142,6 +142,7 @@ public class LayoutTests
     public void Layout_TooLargeTag_ProducesWarning()
     {
         var project = new TagProject();
+        project.Sheet.Format = SheetFormat.A4;
         project.Template.WidthMm = 500;
         project.Template.HeightMm = 400;
 
@@ -153,6 +154,7 @@ public class LayoutTests
     public void Layout_MultiplePages_WhenExceedsSheet()
     {
         var project = new TagProject();
+        project.Sheet.Format = SheetFormat.A4;
         project.Template.WidthMm = 100;
         project.Template.HeightMm = 100;
         project.Sheet.MarginMm = 10;
@@ -169,6 +171,7 @@ public class LayoutTests
     {
         // Регрессия: 100 бирок должны разложиться полностью, на нескольких листах
         var project = new TagProject();
+        project.Sheet.Format = SheetFormat.A4;
         project.Template.WidthMm = 50;
         project.Template.HeightMm = 25;
         project.Sheet.MarginMm = 10;
@@ -194,8 +197,11 @@ public class LayoutTests
     [Fact]
     public void Layout_DefaultA4_FitsExpectedPerSheet()
     {
-        // Дефолт: бирка 50x25, A4, поля 10, расстояние 3 -> 3 колонки x 9 строк = 27 на лист
+        // Явно задаём A4 и бирку 50x25: поля 10, расстояние 3 -> 3 колонки x 9 строк = 27 на лист
         var project = new TagProject();
+        project.Sheet.Format = SheetFormat.A4;
+        project.Template.WidthMm = 50;
+        project.Template.HeightMm = 25;
         var batch = Enumerable.Range(0, 30).Select(i => new TagData { Index = i }).ToList();
         var layout = new SheetLayoutEngine().Layout(project, batch);
 

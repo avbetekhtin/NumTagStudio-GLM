@@ -37,10 +37,10 @@ public enum LayoutMode
 /// <summary>Настройки листа.</summary>
 public class SheetSettings : ObservableObject
 {
-    private SheetFormat _format = SheetFormat.A4;
+    private SheetFormat _format = SheetFormat.Custom;
     private SheetOrientation _orientation = SheetOrientation.Portrait;
-    private double _customWidthMm = 210.0;
-    private double _customHeightMm = 297.0;
+    private double _customWidthMm = 1220.0;
+    private double _customHeightMm = 610.0;
     private double _marginMm = 10.0;
     private double _bleedMm = 2.0;
     private bool _showCutMarks;

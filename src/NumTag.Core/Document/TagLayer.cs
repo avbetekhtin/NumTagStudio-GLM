@@ -68,7 +68,7 @@ public static class LayerDefaults
         {
             ("CUT", LayerKind.Cut, "#FF0000"),     // красный — контур реза
             ("ENGRAVE", LayerKind.Engrave, "#0000FF"),
-            ("HOLE", LayerKind.Hole, "#00AA00"),
+            ("HOLE", LayerKind.Hole, "#FF0000"),
             ("LOGO", LayerKind.Logo, "#1E5AFF"),   // синий — логотип
             ("TEXT", LayerKind.Text, "#000000")    // чёрный — номер
         };

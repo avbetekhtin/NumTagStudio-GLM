@@ -53,11 +53,11 @@ public enum TextVerticalAlign
 public class HoleSettings : ObservableObject
 {
     private HoleKind _kind = HoleKind.Circle;
-    private double _diameter = 4.0;          // мм, для Circle
+    private double _diameter = 15.0;         // мм, для Circle
     private double _width = 8.0;             // мм, для Oval/Slot
     private double _height = 3.0;            // мм
     private HolePosition _position = HolePosition.TopCenter;
-    private double _offsetFromEdge = 2.5;    // мм от края до центра отверстия
+    private double _offsetFromEdge = 10.0;   // мм от края до центра отверстия
     private double _customX;                 // мм от центра бирки (для Custom)
     private double _customY;
     private double _safeZone = 1.0;          // мм безопасная зона вокруг отверстия
@@ -201,8 +201,8 @@ public class TagTemplate : ObservableObject
 {
     private TagShapeKind _shape = TagShapeKind.RoundedRect;
     private double _widthMm = 50.0;
-    private double _heightMm = 25.0;
-    private double _cornerRadiusMm = 3.0;
+    private double _heightMm = 70.0;
+    private double _cornerRadiusMm = 20.0;
     private CornerStyle _cornerStyle = CornerStyle.Round;
     private bool _individualCorners;
     private CornerStyle _cornerStyleTR = CornerStyle.Round;
