@@ -65,7 +65,8 @@ public class SkiaTagRenderer
             {
                 Style = SKPaintStyle.Stroke,
                 StrokeWidth = 0.25f,
-                Color = ParseColor(cutLayer?.ColorHex, SKColors.Red)
+                Color = ParseColor(cutLayer?.ColorHex, SKColors.Red),
+                IsAntialias = true
             };
             canvas.DrawPath(outlinePath, paint);
         }
@@ -78,7 +79,8 @@ public class SkiaTagRenderer
             {
                 Style = SKPaintStyle.Stroke,
                 StrokeWidth = 0.25f,
-                Color = ParseColor(holeLayer?.ColorHex, SKColors.Red)
+                Color = ParseColor(holeLayer?.ColorHex, SKColors.Red),
+                IsAntialias = true
             };
             canvas.DrawPath(holePath, paint);
         }

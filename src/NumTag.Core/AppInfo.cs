@@ -7,7 +7,7 @@ namespace NumTag.Core;
 public static class AppInfo
 {
     /// <summary>Текущий номер сборки (обновляется при каждой корректировке).</summary>
-    public const string Version = "1.0.24";
+    public const string Version = "1.0.25";
 
     public const string Name = "NumTag Studio";
     public const string NameRu = "Номерок Мастер";

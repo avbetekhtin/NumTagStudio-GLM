@@ -775,7 +775,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
         _layout = new LayoutResult();
         _batch = new List<TagData>();
         UpdatePageState();
-        _window.PreviewImage.Source = null;
+        _window.PreviewImage.ClearScene();
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -1475,34 +1475,42 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
     {
         if (_layout is null || _layout.Pages.Count == 0 || _project is null)
         {
-            _window.PreviewImage.Source = null;
+            _window.PreviewImage.ClearScene();
             return;
         }
         try
         {
-            using var bmp = RenderSheetPreview(_project, _layout, PreviewPageIndex);
-            _window.PreviewImage.Source = ToBitmapImage(bmp);
+            var picture = RenderSheetPreview(_project, _layout, PreviewPageIndex);
+            var (sw, sh) = _project.Sheet.GetSizeMm();
+            _window.PreviewImage.SetScene(picture, sw, sh);
         }
         catch (Exception ex)
         {
             AppLogger.Error("Preview failed", ex);
             UpdateStatus("Ошибка предпросмотра: " + ex.Message);
+            _window.PreviewImage.ClearScene();
         }
     }
 
-    private SKBitmap RenderSheetPreview(TagProject project, LayoutResult layout, int pageIndex)
+    /// <summary>
+    /// Записывает страницу в векторную сцену Skia в координатах миллиметров.
+    /// Масштаб и DPI применяются только при воспроизведении на экране, поэтому
+    /// при увеличении геометрия и текст остаются резкими.
+    /// </summary>
+    private SKPicture RenderSheetPreview(TagProject project, LayoutResult layout, int pageIndex)
     {
         var (sw, sh) = project.Sheet.GetSizeMm();
-        var scale = Math.Min(16.0, Math.Max(0.1, 1600.0 / Math.Max(1.0, sw)));
-        if (sh * scale > 4000) scale = 4000.0 / Math.Max(1.0, sh);
-        var width = Math.Max(1, (int)(sw * scale));
-        var height = Math.Max(1, (int)(sh * scale));
-        var bmp = new SKBitmap(width, height);
-        using var canvas = new SKCanvas(bmp);
+        using var recorder = new SKPictureRecorder();
+        using var canvas = recorder.BeginRecording(new SKRect(0, 0, (float)sw, (float)sh));
         canvas.Clear(SKColors.White);
-        canvas.Scale((float)scale);
 
-        using var border = new SKPaint { Color = SKColors.LightGray, StrokeWidth = 0.5f, Style = SKPaintStyle.Stroke };
+        using var border = new SKPaint
+        {
+            Color = SKColors.LightGray,
+            StrokeWidth = 0.5f,
+            Style = SKPaintStyle.Stroke,
+            IsAntialias = true
+        };
         canvas.DrawRect(0, 0, (float)sw, (float)sh, border);
 
         if (pageIndex >= 0 && pageIndex < layout.Pages.Count)
@@ -1514,20 +1522,7 @@ public partial class MainViewModel : CommunityToolkit.Mvvm.ComponentModel.Observ
             }
         }
 
-        return bmp;
-    }
-
-    private static BitmapImage ToBitmapImage(SKBitmap skia)
-    {
-        var image = skia.Encode(SKEncodedImageFormat.Png, 100);
-        var bmp = new BitmapImage();
-        using var stream = new MemoryStream(image.ToArray());
-        bmp.BeginInit();
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.StreamSource = stream;
-        bmp.EndInit();
-        bmp.Freeze();
-        return bmp;
+        return recorder.EndRecording();
     }
 
     private void ShowHelp()
