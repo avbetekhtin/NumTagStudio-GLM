@@ -2,6 +2,7 @@ using NumTag.Core.Document;
 using NumTag.Core.Geometry;
 using NumTag.Core.Layout;
 using NumTag.Core.Numbering;
+using NumTag.Core.Rendering;
 using NumTag.Core.Units;
 
 namespace NumTag.Core.Export;
@@ -12,7 +13,10 @@ public class ExportOptions
     /// <summary>Единицы целевого файла (для DXF).</summary>
     public UnitSystem Units { get; set; } = UnitSystem.Millimeters;
 
-    /// <summary>Преобразовать текст в кривые (где поддерживается).</summary>
+    /// <summary>
+    /// Оставлено для совместимости API. EPS всегда выводит текст кривыми;
+    /// SVG/PDF/DXF сохраняют текст как текст.
+    /// </summary>
     public bool TextAsCurves { get; set; } = true;
 
     /// <summary>Включать контур реза.</summary>
@@ -27,7 +31,7 @@ public class ExportOptions
     /// <summary>Включать текст (номера).</summary>
     public bool IncludeText { get; set; } = true;
 
-    /// <summary>Включать метки реза.</summary>
+    /// <summary>Включать метки реза (зарезервировано).</summary>
     public bool IncludeCutMarks { get; set; }
 
     /// <summary>Многостраничный PDF (по листам).</summary>
@@ -38,6 +42,12 @@ public class ExportOptions
     /// и слишком крупных растров в Corel-совместимый PNG). Заполняется уровнем App.
     /// </summary>
     public string? LogoPngOverrideBase64 { get; set; }
+
+    /// <summary>
+    /// Измеритель текста для автоподгонки. Приложение передаёт Skia-измеритель,
+    /// совпадающий с предпросмотром; по умолчанию используется резервная оценка.
+    /// </summary>
+    public ITextMeasurer TextMeasurer { get; set; } = FallbackTextMeasurer.Instance;
 }
 
 /// <summary>Одна страница раскладки с готовой геометрией для экспорта.</summary>
@@ -60,16 +70,22 @@ public class ExportPath
     public required string LayerColorHex { get; init; }
 }
 
-/// <summary>Изображение (логотип) в координатах листа.</summary>
+/// <summary>
+/// Изображение (логотип) на листе. Rect задаёт НЕПОВЁРНУТЫЙ прямоугольник
+/// с центром в точке размещения на листе; RotationDeg — угол поворота вокруг центра.
+/// Такая модель позволяет экспортёрам поворачивать логотип вместе с биркой без
+/// искажения пропорций.
+/// </summary>
 public class ExportImage
 {
-    public required Rect Rect { get; init; }          // положение на листе, мм
-    public required string SourcePath { get; init; }  // путь к PNG/SVG
+    public required Rect Rect { get; init; }
+    public required string SourcePath { get; init; }
     public string? EmbeddedDataBase64 { get; init; }
     public LogoFormat Format { get; init; }
     public required double Opacity { get; init; }
     public required string LayerName { get; init; }
     public required string LayerColorHex { get; init; }
+    public double RotationDeg { get; init; }
 
     /// <summary>Нормализованный PNG (base64), заменяющий исходный логотип при экспорте.</summary>
     public string? NormalizedPngBase64 { get; init; }
@@ -78,6 +94,7 @@ public class ExportImage
 /// <summary>
 /// Текстовый элемент листа. Position — точка привязки базовой линии;
 /// Align задаёт, как строка располагается относительно Position по горизонтали.
+/// RotationDeg — поворот строки вокруг Position.
 /// </summary>
 public class ExportText
 {
@@ -90,7 +107,10 @@ public class ExportText
     public required double RotationDeg { get; init; }
     public required string LayerName { get; init; }
     public required string ColorHex { get; init; }
-    public NumTag.Core.Document.TextAlignment Align { get; init; } = NumTag.Core.Document.TextAlignment.Center;
+    public TextAlignment Align { get; init; } = TextAlignment.Center;
+    public double LetterSpacingMm { get; init; }
+    public bool Underline { get; init; }
+    public bool StrikeThrough { get; init; }
 }
 
 /// <summary>
@@ -103,6 +123,7 @@ public class SheetGeometryBuilder
     {
         var pages = new List<ExportPage>();
         var template = project.Template;
+        var measurer = options.TextMeasurer ?? FallbackTextMeasurer.Instance;
 
         foreach (var page in layout.Pages)
         {
@@ -114,7 +135,7 @@ public class SheetGeometryBuilder
                               * Matrix2D.Rotation(tag.Rotation)
                               * Matrix2D.Translation(-template.WidthMm / 2, -template.HeightMm / 2);
 
-                if (options.IncludeCut)
+                if (options.IncludeCut && IsLayerVisible(project, template.CutLayerIndex))
                 {
                     var outline = TagGeometryBuilder.BuildOutline(template);
                     exportPage.Paths.Add(new ExportPath
@@ -125,7 +146,8 @@ public class SheetGeometryBuilder
                     });
                 }
 
-                if (options.IncludeHoles && template.Hole.Kind != HoleKind.None)
+                if (options.IncludeHoles && template.Hole.Kind != HoleKind.None &&
+                    IsLayerVisible(project, template.HoleLayerIndex))
                 {
                     var hole = TagGeometryBuilder.BuildHole(template);
                     if (hole != null)
@@ -139,16 +161,18 @@ public class SheetGeometryBuilder
                     }
                 }
 
-                if (options.IncludeLogo && (!string.IsNullOrEmpty(template.Logo.SourcePath) || !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64)))
+                var hasLogo = !string.IsNullOrEmpty(template.Logo.SourcePath) ||
+                              !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64);
+                if (options.IncludeLogo && hasLogo && IsLayerVisible(project, template.Logo.LayerIndex))
                 {
-                    var img = BuildLogo(template, toSheet, options.LogoPngOverrideBase64);
+                    var img = BuildLogo(project, template, toSheet, tag.Rotation, options.LogoPngOverrideBase64);
                     if (img != null)
                         exportPage.Images.Add(img);
                 }
 
-                if (options.IncludeText)
+                if (options.IncludeText && IsLayerVisible(project, template.TextLayerIndex))
                 {
-                    var texts = BuildText(project, tag, toSheet);
+                    var texts = BuildText(project, tag, toSheet, measurer);
                     exportPage.Texts.AddRange(texts);
                 }
             }
@@ -159,23 +183,22 @@ public class SheetGeometryBuilder
         return pages;
     }
 
-    /// <summary>Логотип бирки в координатах листа. При наличии override — как Corel-совместимый PNG.</summary>
-    private static ExportImage? BuildLogo(TagTemplate template, Matrix2D toSheet, string? pngOverrideBase64)
+    private static ExportImage? BuildLogo(TagProject project, TagTemplate template, Matrix2D toSheet,
+        double rotationDeg, string? pngOverrideBase64)
     {
         var (x, y, lw, lh) = GetLogoRect(template);
-        var rect = new Rect(x, y, lw, lh);
-        var sheetRect = toSheet.ApplyToRect(rect);
+        var center = toSheet.Apply(new Pt(x + lw / 2, y + lh / 2));
+        var rect = new Rect(center.X - lw / 2, center.Y - lh / 2, lw, lh);
         return new ExportImage
         {
-            Rect = sheetRect,
+            Rect = rect,
+            RotationDeg = rotationDeg,
             SourcePath = template.Logo.SourcePath ?? string.Empty,
             EmbeddedDataBase64 = template.Logo.EmbeddedDataBase64,
             Format = template.Logo.Format,
             Opacity = template.Logo.Opacity,
-            LayerName = "LOGO",
-            LayerColorHex = "#1E5AFF",
-            // Override подставляется при экспорте: любые исходники (SVG, крупный растр)
-            // уже приведены к Corel-совместимому PNG печатного качества.
+            LayerName = GetLayerName(project, template.Logo.LayerIndex),
+            LayerColorHex = GetLayerColor(project, template.Logo.LayerIndex),
             NormalizedPngBase64 = string.IsNullOrEmpty(pngOverrideBase64) ? null : pngOverrideBase64
         };
     }
@@ -202,7 +225,8 @@ public class SheetGeometryBuilder
     }
 
     /// <summary>Строит текстовые элементы бирки в координатах листа.</summary>
-    private static IEnumerable<ExportText> BuildText(TagProject project, PlacedTag tag, Matrix2D toSheet)
+    private static IEnumerable<ExportText> BuildText(TagProject project, PlacedTag tag, Matrix2D toSheet,
+        ITextMeasurer measurer)
     {
         var template = project.Template;
         var settings = template.Text;
@@ -211,47 +235,68 @@ public class SheetGeometryBuilder
             yield break;
 
         var area = TagGeometryBuilder.GetTextArea(template);
-        var lines = content.Split('\n');
-        var lineH = settings.SizeMm * settings.LineSpacing;
+        var normalized = content.Replace("\r\n", "\n").Replace('\r', '\n');
+        var lines = normalized.Split('\n');
+        var baseSize = Math.Max(0.01, settings.SizeMm);
 
-        // Вертикальный якорь текста
+        // Автоподгонка по ширине — тот же алгоритм, что и в SkiaTagRenderer.
+        var measured = lines.Select(line => measurer.Measure(line, settings, baseSize)).ToArray();
+        var maxWidth = measured.Length == 0 ? 0 : measured.Max(m => m.WidthMm);
+        var fittedSize = baseSize;
+        if (settings.AutoFit && maxWidth > area.Width && maxWidth > 0)
+            fittedSize *= area.Width / maxWidth;
+
+        var lineH = fittedSize * Math.Max(0.01, settings.LineSpacing);
+        var ascent = measurer.Measure("0", settings, fittedSize).AscentMm;
+        var totalHeight = lineH * lines.Length;
+
         double startY = settings.VAlign switch
         {
             TextVerticalAlign.Top => area.Top,
-            TextVerticalAlign.Bottom => area.Bottom - lineH * lines.Length,
-            _ => area.Center.Y - lineH * lines.Length / 2
+            TextVerticalAlign.Bottom => area.Bottom - totalHeight,
+            _ => area.Center.Y - totalHeight / 2
         };
 
         for (var i = 0; i < lines.Length; i++)
         {
-            // Точка привязки базовой линии строки с учётом вертикального якоря
             var x = settings.Align switch
             {
                 TextAlignment.Left => area.Left,
                 TextAlignment.Right => area.Right,
                 _ => area.Center.X
             };
-            var p = new Pt(x, startY + lineH * i + settings.SizeMm * 0.8);
+            var p = new Pt(x, startY + lineH * i + ascent);
             var placed = toSheet.Apply(p);
             yield return new ExportText
             {
                 Position = placed,
                 Content = lines[i],
-                SizeMm = settings.SizeMm,
+                SizeMm = fittedSize,
                 FontFamily = settings.FontFamily,
                 Bold = settings.Bold,
                 Italic = settings.Italic,
                 RotationDeg = tag.Rotation,
                 LayerName = GetLayerName(project, template.TextLayerIndex),
                 ColorHex = GetLayerColor(project, template.TextLayerIndex),
-                Align = settings.Align
+                Align = settings.Align,
+                LetterSpacingMm = settings.LetterSpacing,
+                Underline = settings.Underline,
+                StrikeThrough = settings.StrikeThrough
             };
         }
     }
 
+    private static bool IsLayerVisible(TagProject project, int index)
+        => project.Layers is null || index < 0 || index >= project.Layers.Count || project.Layers[index] is null ||
+           project.Layers[index].IsVisible;
+
     private static string GetLayerName(TagProject project, int index)
-        => index >= 0 && index < project.Layers.Count ? project.Layers[index].Name : "0";
+        => project.Layers is not null && index >= 0 && index < project.Layers.Count
+            ? project.Layers[index].Name
+            : "0";
 
     private static string GetLayerColor(TagProject project, int index)
-        => index >= 0 && index < project.Layers.Count ? project.Layers[index].ColorHex : "#000000";
+        => project.Layers is not null && index >= 0 && index < project.Layers.Count
+            ? project.Layers[index].ColorHex
+            : "#000000";
 }

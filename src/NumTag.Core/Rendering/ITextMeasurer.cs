@@ -1,46 +1,45 @@
 using NumTag.Core.Document;
-using NumTag.Core.Geometry;
 
 namespace NumTag.Core.Rendering;
 
-/// <summary>
-/// Измеренная строка текста: позиции глифов относительно базовой линии.
-/// </summary>
+/// <summary>Измеренная строка текста в миллиметрах при заданном кегле.</summary>
 public class MeasuredText
 {
-    public required string Text { get; init; }
+    /// <summary>Ширина строки с учётом межбуквенного интервала, мм.</summary>
     public required double WidthMm { get; init; }
-    public required double HeightMm { get; init; }
-    public required double BaselineOffsetMm { get; init; }
+
+    /// <summary>Расстояние от верхней границы строки до базовой линии, мм (положительное).</summary>
+    public required double AscentMm { get; init; }
 }
 
 /// <summary>
-/// Абстракция измерения текста (реализация — SkiaSharp в слое приложения).
-/// Нужна Core для автоподгонки текста и расчёта компоновки.
+/// Абстракция измерения текста. Реализация в слое приложения использует те же
+/// шрифты и метрики SkiaSharp, что и предпросмотр, поэтому автоподгонка в экспорте
+/// совпадает с тем, что видит пользователь.
 /// </summary>
 public interface ITextMeasurer
 {
-    MeasuredText Measure(string text, TextSettings settings, double maxWidthMm);
+    /// <summary>Измерить строку при кегле <paramref name="fontSizeMm"/> (мм).</summary>
+    MeasuredText Measure(string text, TextSettings settings, double fontSizeMm);
 }
 
 /// <summary>
-/// Пробуем измерить текст через рендерер, если недоступен — грубая оценка.
+/// Резервный измеритель для сценариев без графического слоя (тесты, консоль).
+/// Даёт приблизительные метрики, достаточные для расчёта раскладки.
 /// </summary>
 public class FallbackTextMeasurer : ITextMeasurer
 {
     public static readonly FallbackTextMeasurer Instance = new();
 
-    public MeasuredText Measure(string text, TextSettings settings, double maxWidthMm)
+    public MeasuredText Measure(string text, TextSettings settings, double fontSizeMm)
     {
-        // Грубая оценка: средняя ширина символа 0.55 от кегля
-        var ch = text.Length > 0 ? text : "0";
-        var width = ch.Length * settings.SizeMm * 0.55;
+        var count = text?.Length ?? 0;
+        var size = Math.Max(0.01, fontSizeMm);
+        var spacing = count > 1 ? Math.Max(0, settings.LetterSpacing) * (count - 1) : 0;
         return new MeasuredText
         {
-            Text = text,
-            WidthMm = width,
-            HeightMm = settings.SizeMm * 1.2,
-            BaselineOffsetMm = settings.SizeMm * 0.8
+            WidthMm = Math.Max(0, count * size * 0.55 + spacing),
+            AscentMm = size * 0.8
         };
     }
 }

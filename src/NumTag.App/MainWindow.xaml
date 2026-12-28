@@ -170,6 +170,10 @@
                                 <ComboBox Grid.Row="1" Grid.Column="2" Margin="1" FontSize="11"
                                           ItemsSource="{Binding CornerStyles}" SelectedItem="{Binding SelectedCornerStyleBL}"/>
                             </Grid>
+                            <Label Content="Точки пользовательского полигона (x,y; ...)" Style="{StaticResource TagLabel}"/>
+                            <TextBox Style="{StaticResource MiniBox}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="42"
+                                     Text="{Binding CustomPolygonPoints, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Координаты от 0 до 1, точки через точку с запятой: 0,0; 1,0; 1,1"/>
                         </StackPanel>
                     </Expander>
 
@@ -406,6 +410,23 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
+                                <Label Content="Формат" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                                <Label Content="Ориентация" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                                <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="12"
+                                          ItemsSource="{Binding SheetFormats}" SelectedItem="{Binding SelectedSheetFormat}"/>
+                                <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="12"
+                                          ItemsSource="{Binding SheetOrientations}" SelectedItem="{Binding SelectedSheetOrientation}"
+                                          ToolTip="Ориентация применяется к стандартным форматам A4/A3/A5/Letter"/>
+                            </Grid>
+                            <Grid Margin="4,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <Label Content="Ширина × Высота, мм" Grid.Row="0" Grid.ColumnSpan="2" Style="{StaticResource TagLabel}"/>
                                 <TextBox Grid.Row="1" Grid.Column="0" Style="{StaticResource MiniBox}"
                                          Text="{Binding SheetWidth, UpdateSourceTrigger=PropertyChanged}"/>
@@ -444,6 +465,91 @@
                                 <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource MiniBox}"
                                          Text="{Binding SpacingY, UpdateSourceTrigger=PropertyChanged}"/>
                             </Grid>
+                            <Grid Margin="4,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Label Content="Режим раскладки" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                                <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="12"
+                                          ItemsSource="{Binding LayoutModes}" SelectedItem="{Binding SelectedLayoutMode}"/>
+                                <CheckBox Grid.Row="1" Grid.Column="1" Content="Автоповорот 90°" IsChecked="{Binding AutoRotate90}"
+                                          VerticalAlignment="Center" ToolTip="Выбирает ориентацию сетки, дающую больше бирок на листе"/>
+                            </Grid>
+                            <CheckBox Content="Сброс нумерации на каждом листе" IsChecked="{Binding ResetNumberingPerSheet}" Margin="4,2"/>
+                        </StackPanel>
+                    </Expander>
+
+                    <!-- ================= СЛОИ ================= -->
+                    <Expander Header="СЛОИ" FontSize="12" FontWeight="SemiBold" Margin="2,4,2,0" IsExpanded="False">
+                        <StackPanel Margin="4,2">
+                            <Grid Margin="4,3,4,1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="54"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="64"/>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="32"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Тип" FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"/>
+                                <TextBlock Grid.Column="1" Text="Имя" FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"/>
+                                <TextBlock Grid.Column="2" Text="Цвет" FontSize="10" Foreground="{DynamicResource Brush.Text.Secondary}"/>
+                                <TextBlock Grid.Column="3" Text="Вид" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Text.Secondary}"/>
+                                <TextBlock Grid.Column="4" Text="Закр." FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Text.Secondary}"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Layers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="4,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="54"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="64"/>
+                                                <ColumnDefinition Width="32"/>
+                                                <ColumnDefinition Width="32"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding KindName}" FontSize="10" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.Text.Secondary}"/>
+                                            <TextBox Grid.Column="1" Style="{StaticResource MiniBox}"
+                                                     Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <TextBox Grid.Column="2" Style="{StaticResource MiniBox}" FontSize="11"
+                                                     Text="{Binding ColorHex, UpdateSourceTrigger=PropertyChanged}"/>
+                                            <CheckBox Grid.Column="3" IsChecked="{Binding IsVisible}" HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" ToolTip="Слой видим и участвует в предпросмотре/экспорте"/>
+                                            <CheckBox Grid.Column="4" IsChecked="{Binding IsLocked}" HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" ToolTip="Закреплённый слой (служебная отметка)"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Grid Margin="4,6,4,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Label Content="Цвет реза" Grid.Row="0" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                                <Label Content="Цвет текста" Grid.Row="0" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                                <ComboBox Grid.Row="1" Grid.Column="0" Margin="1" FontSize="12"
+                                          ItemsSource="{Binding SpotColors}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedCutColor}"/>
+                                <ComboBox Grid.Row="1" Grid.Column="1" Margin="1" FontSize="12"
+                                          ItemsSource="{Binding SpotColors}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedTextColor}"/>
+                                <Label Content="Цвет логотипа" Grid.Row="2" Grid.Column="0" Style="{StaticResource TagLabel}"/>
+                                <Label Content="Цвет отверстия" Grid.Row="2" Grid.Column="1" Style="{StaticResource TagLabel}"/>
+                                <ComboBox Grid.Row="3" Grid.Column="0" Margin="1" FontSize="12"
+                                          ItemsSource="{Binding SpotColors}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedLogoColor}"/>
+                                <ComboBox Grid.Row="3" Grid.Column="1" Margin="1" FontSize="12"
+                                          ItemsSource="{Binding SpotColors}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedHoleColor}"/>
+                            </Grid>
                         </StackPanel>
                     </Expander>
 
@@ -479,6 +585,15 @@
                             <Slider Width="180" Minimum="0.25" Maximum="4" Value="{Binding PreviewZoom, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
                             <Button Content="+" Command="{Binding ZoomInCommand}" Width="34" MinHeight="32" Margin="2,0" Padding="0" FontSize="20" FontWeight="Bold" Background="{DynamicResource Brush.Panel.Background}" Foreground="{DynamicResource Brush.Text.Primary}" BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1"/>
                             <TextBlock Text="{Binding PreviewZoom, StringFormat={}{0:P0}}" Width="52" TextAlignment="Right" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                            <Button Content="◀" Command="{Binding PreviousPageCommand}" Width="30" MinHeight="32" Margin="6,0,2,0" Padding="0"
+                                    ToolTip="Предыдущий лист"
+                                    Background="{DynamicResource Brush.Panel.Background}" Foreground="{DynamicResource Brush.Text.Primary}"
+                                    BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1"/>
+                            <TextBlock Text="{Binding PreviewPageText}" VerticalAlignment="Center" Margin="4,0" MinWidth="118" TextAlignment="Center"/>
+                            <Button Content="▶" Command="{Binding NextPageCommand}" Width="30" MinHeight="32" Margin="2,0,6,0" Padding="0"
+                                    ToolTip="Следующий лист"
+                                    Background="{DynamicResource Brush.Panel.Background}" Foreground="{DynamicResource Brush.Text.Primary}"
+                                    BorderBrush="{DynamicResource Brush.Panel.Border}" BorderThickness="1"/>
                         </StackPanel>
                     </Grid>
                 </Border>

@@ -26,7 +26,7 @@ public class NumberingTests
     public void Resolve_NumberPlaceholder()
     {
         var fmt = new NumberFormat { StartNumber = 10, Step = 2, LeadingZeros = 3 };
-        var data = new TagData { Index = 3 };
+        var data = new TagData { Index = 3, Number = 16 };
         var result = PlaceholderResolver.Resolve("{{number}}", data, fmt);
         Assert.Equal("016", result);
     }
@@ -38,6 +38,7 @@ public class NumberingTests
         var data = new TagData
         {
             Index = 0,
+            Number = 1,
             Row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["Фамилия"] = "Иванов"
@@ -49,12 +50,12 @@ public class NumberingTests
     }
 
     [Fact]
-    public void Resolve_FallbackWithoutPlaceholders()
+    public void Resolve_StaticTextWithoutPlaceholdersIsPreserved()
     {
         var fmt = new NumberFormat { Prefix = "№", StartNumber = 5, LeadingZeros = 2 };
         var data = new TagData { Index = 1 };
         var result = PlaceholderResolver.Resolve("static text", data, fmt);
-        Assert.Contains("06", result); // 5 + 1*1 = 6
+        Assert.Equal("static text", result);
     }
 
     [Fact]
@@ -228,14 +229,15 @@ public class CsvDataTests
     }
 
     [Fact]
-    public void Validator_WarnsOnMissingColumns()
+    public void Validator_ReportsMissingRequiredColumnAsError()
     {
         var table = new DataTable();
         table.Headers.Add("A");
         table.Rows.Add(new[] { "v1" });
 
         var result = DataValidator.Validate(table, new[] { "A", "Отсутствующая" });
-        Assert.True(result.IsValid);
-        Assert.Equal(1, result.Warnings.Count);
+        Assert.False(result.IsValid);
+        Assert.Single(result.Errors);
+        Assert.Empty(result.Warnings);
     }
 }

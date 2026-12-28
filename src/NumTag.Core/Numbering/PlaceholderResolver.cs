@@ -9,8 +9,8 @@ public class TagData
     /// <summary>Индекс номерка (0-based).</summary>
     public int Index { get; init; }
 
-    /// <summary>Значение номера (с учётом start/step).</summary>
-    public long Number { get; init; }
+    /// <summary>Значение номера (с учётом start/step и сброса по листам).</summary>
+    public long Number { get; set; }
 
     /// <summary>Значения колонок источника данных (ключ — имя колонки).</summary>
     public IReadOnlyDictionary<string, string> Row { get; init; } =
@@ -23,10 +23,11 @@ public class TagData
 /// <summary>
 /// Разрешает плейсхолдеры в тексте номерка:
 /// {{number}}, {{row.Колонка}}, {{index}}, {{date}}, {{time}}, {{sheet}}.
+/// Имя колонки может содержать пробелы и знаки пунктуации (кроме фигурных скобок).
 /// </summary>
 public partial class PlaceholderResolver
 {
-    [GeneratedRegex(@"\{\{\s*([a-zA-Zа-яА-ЯёЁ0-9_.\-]+)\s*\}\}")]
+    [GeneratedRegex(@"\{\{\s*([^{}\r\n]+?)\s*\}\}")]
     private static partial Regex PlaceholderRegex();
 
     /// <summary>Форматирует номер с ведущими нулями и префиксом/суффиксом из NumberFormat.</summary>
@@ -44,18 +45,19 @@ public partial class PlaceholderResolver
         if (string.IsNullOrWhiteSpace(template))
             template = "{{number}}";
 
-        // Совместимость: если плейсхолдеров нет, собираем из prefix+number+suffix
+        // Если плейсхолдеров нет — это обычный статический текст бирки.
+        // Раньше он молча заменялся номером, что делало статический текст невозможным.
         if (!PlaceholderRegex().IsMatch(template))
-            return $"{fmt.Prefix}{FormatNumber(fmt.StartNumber + data.Index * fmt.Step, fmt)}{fmt.Suffix}";
+            return template;
 
         var culture = formatProvider ?? System.Globalization.CultureInfo.CurrentCulture;
         return PlaceholderRegex().Replace(template, match =>
         {
-            var key = match.Groups[1].Value;
+            var key = match.Groups[1].Value.Trim();
             switch (key.ToLowerInvariant())
             {
                 case "number":
-                    return FormatNumber(fmt.StartNumber + data.Index * fmt.Step, fmt);
+                    return FormatNumber(data.Number, fmt);
                 case "index":
                     return (data.Index + 1).ToString();
                 case "date":
@@ -69,7 +71,7 @@ public partial class PlaceholderResolver
                 default:
                     if (key.StartsWith("row.", StringComparison.OrdinalIgnoreCase))
                     {
-                        var col = key[4..];
+                        var col = key[4..].Trim();
                         return data.Row.TryGetValue(col, out var v) ? v : string.Empty;
                     }
                     // прямой ключ колонки без префикса
@@ -78,15 +80,15 @@ public partial class PlaceholderResolver
         });
     }
 
-    /// <summary>Извлекает список колонок, на которые ссылается шаблон (для сопоставления).</summary>
+    /// <summary>Извлекает список колонок, на которые ссылается шаблон (для валидации/сопоставления).</summary>
     public static IReadOnlyList<string> ExtractColumnRefs(string template)
     {
         var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match m in PlaceholderRegex().Matches(template ?? string.Empty))
         {
-            var key = m.Groups[1].Value;
+            var key = m.Groups[1].Value.Trim();
             if (key.StartsWith("row.", StringComparison.OrdinalIgnoreCase))
-                cols.Add(key[4..]);
+                cols.Add(key[4..].Trim());
             else if (key.ToLowerInvariant() is not ("number" or "index" or "date" or "time" or "datetime" or "sheet"))
                 cols.Add(key);
         }

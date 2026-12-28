@@ -5,6 +5,7 @@
     <Project Path="src/NumTag.LicenseGen/NumTag.LicenseGen.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/NumTag.App.Tests/NumTag.App.Tests.csproj" />
     <Project Path="tests/NumTag.Core.Tests/NumTag.Core.Tests.csproj" />
   </Folder>
 </Solution>

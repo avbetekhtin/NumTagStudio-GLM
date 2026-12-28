@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
 using NumTag.Core.Geometry;
@@ -29,7 +30,7 @@ public enum LayoutMode
 {
     /// <summary>Простая сетка (rows x cols) с шагом.</summary>
     Grid,
-    /// <summary>Автоматическая упаковка бирок (учёт поворотов 90°).</summary>
+    /// <summary>Автоупаковка: выбирает ориентацию сетки, дающую больше бирок на листе.</summary>
     AutoNest
 }
 
@@ -90,7 +91,7 @@ public class LayoutSettings : ObservableObject
     public double SpacingX { get => _spacingX; set => SetProperty(ref _spacingX, value); }
     public double SpacingY { get => _spacingY; set => SetProperty(ref _spacingY, value); }
     public double Rotation { get => _rotation; set => SetProperty(ref _rotation, value); }
-    public bool AutoRotate90 {  get => _autoRotate90; set => SetProperty(ref _autoRotate90, value); }
+    public bool AutoRotate90 { get => _autoRotate90; set => SetProperty(ref _autoRotate90, value); }
     public bool ResetNumberingPerSheet { get => _resetNumberingPerSheet; set => SetProperty(ref _resetNumberingPerSheet, value); }
     public int CopiesPerRow { get => _copiesPerRow; set => SetProperty(ref _copiesPerRow, value); }
     public bool UseCopiesPerRow { get => _useCopiesPerRow; set => SetProperty(ref _useCopiesPerRow, value); }
@@ -101,10 +102,17 @@ public class LayoutSettings : ObservableObject
 
 /// <summary>
 /// Проект NumTag (.ntag): шаблон бирки + лист + раскладка + слои + источник данных.
+/// Источник данных, логотип и пользовательский шрифт встраиваются в ZIP-контейнер.
 /// </summary>
 public class TagProject : ObservableObject
 {
     public const string CurrentVersion = "1.0";
+
+    private const string ProjectEntryName = "project.json";
+    private const string LogoEntryPrefix = "assets/logo";
+    private const string FontEntryPrefix = "assets/font";
+    private const string DataEntryPrefix = "assets/data";
+
     public string Version { get; set; } = CurrentVersion;
 
     public UnitSystem Units { get; set; } = UnitSystem.Millimeters;
@@ -114,47 +122,89 @@ public class TagProject : ObservableObject
     public LayoutSettings Layout { get; set; } = new();
     public ObservableCollection<TagLayer> Layers { get; set; } = LayerDefaults.CreateDefault();
 
-    /// <summary>Путь к XLSX/CSV или null.</summary>
+    /// <summary>Путь к XLSX/CSV, кэшированному из встроенного или внешнему источнику.</summary>
     public string? DataSourcePath { get; set; }
 
-    /// <summary>Сопоставление полей шаблона с колонками источника.</summary>
+    /// <summary>Сопоставление полей шаблона с колонками источника (зарезервировано).</summary>
     public Dictionary<string, string> FieldMapping { get; set; } = new(); // placeholder -> column
 
-    /// <summary>Количество бирок к генерации (если нет источника данных).</summary>
+    /// <summary>Количество бирок к генерации (если источник данных не задан).</summary>
     public int TagCount { get; set; } = 48;
+
+    private static JsonSerializerSettings CreateSettings(bool indented)
+    {
+        return new JsonSerializerSettings
+        {
+            TypeNameHandling = TypeNameHandling.None,
+            NullValueHandling = NullValueHandling.Ignore,
+            ObjectCreationHandling = ObjectCreationHandling.Replace,
+            Formatting = indented ? Formatting.Indented : Formatting.None
+        };
+    }
 
     /// <summary>Сериализация/десериализация проекта.</summary>
     public static TagProject Load(string path)
     {
+        bool isZip;
         using (var probe = File.OpenRead(path))
-        {
-            if (probe.Length >= 2 && probe.ReadByte() == 'P' && probe.ReadByte() == 'K')
-                return LoadZip(path);
-        }
+            isZip = probe.Length >= 4 && probe.ReadByte() == 'P' && probe.ReadByte() == 'K';
 
-        var json = File.ReadAllText(path);
-        var settings = new JsonSerializerSettings
-        {
-            TypeNameHandling = TypeNameHandling.None,
-            NullValueHandling = NullValueHandling.Ignore
-        };
-        var project = JsonConvert.DeserializeObject<TagProject>(json, settings)
-                      ?? throw new InvalidDataException("Не удалось прочитать файл проекта");
+        var project = isZip ? LoadZip(path) : LoadJson(path);
+        Normalize(project);
+        EnsureEmbeddedLogoOnDisk(project);
         if (project.Version != CurrentVersion)
+        {
             Migrate(project);
+            project.Version = CurrentVersion;
+        }
+        return project;
+    }
+
+    /// <summary>
+    /// Старые JSON-проекты могли хранить логотип только в EmbeddedDataBase64 без пути.
+    /// Извлекаем его в кэш, чтобы UI и экспорт работали с реальным файлом.
+    /// </summary>
+    private static void EnsureEmbeddedLogoOnDisk(TagProject project)
+    {
+        var logo = project.Template.Logo;
+        if (string.IsNullOrEmpty(logo.EmbeddedDataBase64) ||
+            (!string.IsNullOrEmpty(logo.SourcePath) && File.Exists(logo.SourcePath)))
+            return;
+        try
+        {
+            var bytes = Convert.FromBase64String(logo.EmbeddedDataBase64);
+            var ext = logo.Format switch
+            {
+                LogoFormat.Svg => ".svg",
+                LogoFormat.PdfVector => ".pdf",
+                _ => ".png"
+            };
+            logo.SourcePath = CacheAsset(bytes, ext);
+        }
+        catch
+        {
+            // Некорректный base64 будет отражён валидацией при попытке сохранить/экспортировать.
+        }
+    }
+
+    private static TagProject LoadJson(string path)
+    {
+        var json = File.ReadAllText(path);
+        var project = JsonConvert.DeserializeObject<TagProject>(json, CreateSettings(false))
+                      ?? throw new InvalidDataException("Не удалось прочитать файл проекта");
         return project;
     }
 
     public void Save(string path)
     {
-        var settings = new JsonSerializerSettings
-        {
-            Formatting = Formatting.Indented,
-            NullValueHandling = NullValueHandling.Ignore
-        };
+        Normalize(this);
+        var settings = CreateSettings(true);
         var clone = JsonConvert.DeserializeObject<TagProject>(JsonConvert.SerializeObject(this, settings), settings)
                     ?? throw new InvalidDataException("Не удалось подготовить проект к сохранению.");
-        var logoEntryName = "assets/logo" + (Template.Logo.Format == LogoFormat.Svg ? ".svg" : ".png");
+
+        var assets = new List<(string EntryName, byte[] Bytes)>();
+
+        // Логотип
         byte[]? logoBytes = null;
         if (!string.IsNullOrEmpty(Template.Logo.EmbeddedDataBase64))
             logoBytes = Convert.FromBase64String(Template.Logo.EmbeddedDataBase64);
@@ -163,46 +213,87 @@ public class TagProject : ObservableObject
 
         if (logoBytes is not null)
         {
+            var logoExt = Template.Logo.Format switch
+            {
+                LogoFormat.Svg => ".svg",
+                LogoFormat.PdfVector => ".pdf",
+                _ => ".png"
+            };
+            var logoEntryName = LogoEntryPrefix + logoExt;
             clone.Template.Logo.SourcePath = logoEntryName;
             clone.Template.Logo.EmbeddedDataBase64 = null;
+            assets.Add((logoEntryName, logoBytes));
+        }
+
+        // Пользовательский шрифт
+        var fontFamily = Template.Text.FontFamily;
+        if (!string.IsNullOrWhiteSpace(fontFamily) && File.Exists(fontFamily))
+        {
+            var fontBytes = File.ReadAllBytes(fontFamily);
+            var fontExt = Path.GetExtension(fontFamily).Equals(".otf", StringComparison.OrdinalIgnoreCase)
+                ? ".otf"
+                : ".ttf";
+            var fontEntryName = FontEntryPrefix + fontExt;
+            clone.Template.Text.FontFamily = fontEntryName;
+            assets.Add((fontEntryName, fontBytes));
+        }
+
+        // Источник данных
+        if (!string.IsNullOrWhiteSpace(DataSourcePath) && File.Exists(DataSourcePath))
+        {
+            var dataExt = Path.GetExtension(DataSourcePath).ToLowerInvariant();
+            if (dataExt is ".csv" or ".xlsx")
+            {
+                var dataEntryName = DataEntryPrefix + dataExt;
+                assets.Add((dataEntryName, File.ReadAllBytes(DataSourcePath)));
+                clone.DataSourcePath = null;
+            }
         }
 
         var fullPath = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         var tempPath = fullPath + ".tmp";
         if (File.Exists(tempPath)) File.Delete(tempPath);
-        using (var archive = ZipFile.Open(tempPath, ZipArchiveMode.Create))
+        try
         {
-            var projectEntry = archive.CreateEntry("project.json", CompressionLevel.Optimal);
-            using (var writer = new StreamWriter(projectEntry.Open(), new UTF8Encoding(false)))
-                writer.Write(JsonConvert.SerializeObject(clone, settings));
-            if (logoBytes is not null)
+            using (var archive = ZipFile.Open(tempPath, ZipArchiveMode.Create))
             {
-                var logoEntry = archive.CreateEntry(logoEntryName, CompressionLevel.Optimal);
-                using var logoStream = logoEntry.Open();
-                logoStream.Write(logoBytes, 0, logoBytes.Length);
+                var projectEntry = archive.CreateEntry(ProjectEntryName, CompressionLevel.Optimal);
+                using (var writer = new StreamWriter(projectEntry.Open(), new UTF8Encoding(false)))
+                    writer.Write(JsonConvert.SerializeObject(clone, settings));
+
+                foreach (var (entryName, bytes) in assets)
+                {
+                    var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+                    using var stream = entry.Open();
+                    stream.Write(bytes, 0, bytes.Length);
+                }
             }
+            File.Move(tempPath, fullPath, true);
         }
-        File.Move(tempPath, fullPath, true);
+        catch
+        {
+            try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { /* ignore cleanup error */ }
+            throw;
+        }
     }
 
     private static TagProject LoadZip(string path)
     {
         using var archive = ZipFile.OpenRead(path);
-        var projectEntry = archive.GetEntry("project.json")
+        var projectEntry = archive.GetEntry(ProjectEntryName)
             ?? throw new InvalidDataException(".ntag не содержит project.json.");
         TagProject project;
         using (var reader = new StreamReader(projectEntry.Open(), Encoding.UTF8))
         {
-            var settings = new JsonSerializerSettings
-            {
-                TypeNameHandling = TypeNameHandling.None,
-                NullValueHandling = NullValueHandling.Ignore
-            };
-            project = JsonConvert.DeserializeObject<TagProject>(reader.ReadToEnd(), settings)
-                ?? throw new InvalidDataException("Не удалось прочитать project.json.");
+            project = JsonConvert.DeserializeObject<TagProject>(reader.ReadToEnd(), CreateSettings(false))
+                      ?? throw new InvalidDataException("Не удалось прочитать project.json.");
         }
 
+        Normalize(project);
+
+        // Логотип из assets/logo.* — извлекаем в локальный кэш и указываем реальный путь,
+        // чтобы предпросмотр, размеры и экспорт работали одинаково после открытия проекта.
         var logoPath = project.Template.Logo.SourcePath;
         if (!string.IsNullOrWhiteSpace(logoPath))
         {
@@ -212,14 +303,118 @@ public class TagProject : ObservableObject
                 using var stream = logoEntry.Open();
                 using var memory = new MemoryStream();
                 stream.CopyTo(memory);
-                project.Template.Logo.EmbeddedDataBase64 = Convert.ToBase64String(memory.ToArray());
+                var bytes = memory.ToArray();
+                var ext = Path.GetExtension(logoPath);
+                if (string.IsNullOrEmpty(ext)) ext = project.Template.Logo.Format == LogoFormat.Svg ? ".svg" : ".png";
+                project.Template.Logo.EmbeddedDataBase64 = Convert.ToBase64String(bytes);
+                project.Template.Logo.SourcePath = CacheAsset(bytes, ext);
             }
         }
+
+        // Пользовательский шрифт из assets/font.*
+        var fontFamily = project.Template.Text.FontFamily;
+        if (!string.IsNullOrWhiteSpace(fontFamily) && fontFamily.Replace('\\', '/').StartsWith("assets/", StringComparison.OrdinalIgnoreCase))
+        {
+            var fontEntry = archive.GetEntry(fontFamily.Replace('\\', '/'));
+            if (fontEntry is not null)
+            {
+                using var stream = fontEntry.Open();
+                using var memory = new MemoryStream();
+                stream.CopyTo(memory);
+                var bytes = memory.ToArray();
+                project.Template.Text.FontFamily = CacheAsset(bytes, Path.GetExtension(fontFamily));
+            }
+        }
+
+        // Встроенный источник данных (CSV/XLSX)
+        foreach (var ext in new[] { ".csv", ".xlsx" })
+        {
+            var dataEntry = archive.GetEntry(DataEntryPrefix + ext);
+            if (dataEntry is null) continue;
+            using var stream = dataEntry.Open();
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            project.DataSourcePath = CacheAsset(memory.ToArray(), ext);
+            break;
+        }
+
         return project;
+    }
+
+    private static string CacheAsset(byte[] bytes, string extension)
+    {
+        var ext = extension.ToLowerInvariant();
+        if (string.IsNullOrEmpty(ext) || ext.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) ext = ".bin";
+        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(root)) root = Path.GetTempPath();
+        var dir = Path.Combine(root, "NumTagStudio", "cache");
+        Directory.CreateDirectory(dir);
+        var hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var target = Path.Combine(dir, hash + ext);
+        if (!File.Exists(target))
+            File.WriteAllBytes(target, bytes);
+        return target;
+    }
+
+    private static void Normalize(TagProject project)
+    {
+        project.Template ??= new TagTemplate();
+        project.Sheet ??= new SheetSettings();
+        project.Layout ??= new LayoutSettings();
+        project.Template.Hole ??= new HoleSettings();
+        project.Template.Text ??= new TextSettings();
+        project.Template.Number ??= new NumberFormat();
+        project.Template.Logo ??= new LogoSettings();
+        project.Template.CustomPoly ??= new CustomPolygon();
+        project.Template.CustomPoly.Points ??= new CustomPolygon().Points;
+        project.Layers ??= LayerDefaults.CreateDefault();
+        if (project.Layers.Count == 0)
+            project.Layers = LayerDefaults.CreateDefault();
+        else
+            project.Layers = DeduplicateLayers(project.Layers);
+
+        // Старая версия при каждом сохранении/загрузке дописывала к пользовательскому
+        // полигону ещё одну копию стандартных пяти точек. Восстанавливаем такие файлы.
+        var points = project.Template.CustomPoly.Points;
+        var defaultPoints = new CustomPolygon().Points;
+        if (points.Count > defaultPoints.Count && points.Count % defaultPoints.Count == 0)
+        {
+            var repeatedDefaults = true;
+            for (var i = 0; i < points.Count; i++)
+            {
+                var expected = defaultPoints[i % defaultPoints.Count];
+                var actual = points[i];
+                if (actual is null || actual.Length < 2 ||
+                    Math.Abs(actual[0] - expected[0]) > 1e-9 || Math.Abs(actual[1] - expected[1]) > 1e-9)
+                {
+                    repeatedDefaults = false;
+                    break;
+                }
+            }
+            if (repeatedDefaults)
+                project.Template.CustomPoly.Points = defaultPoints.Select(p => new[] { p[0], p[1] }).ToList();
+        }
+        project.FieldMapping ??= new Dictionary<string, string>();
+        if (string.IsNullOrWhiteSpace(project.Version))
+            project.Version = CurrentVersion;
+    }
+
+    /// <summary>Убирает полностью совпадающие дубликаты слоёв, оставляя первый экземпляр.</summary>
+    private static ObservableCollection<TagLayer> DeduplicateLayers(ObservableCollection<TagLayer> layers)
+    {
+        var result = new ObservableCollection<TagLayer>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var layer in layers)
+        {
+            if (layer is null) continue;
+            var key = $"{layer.Kind}|{layer.Name}|{layer.ColorHex}|{layer.IsVisible}|{layer.IsLocked}";
+            if (seen.Add(key)) result.Add(layer);
+        }
+        return result.Count > 0 ? result : LayerDefaults.CreateDefault();
     }
 
     private static void Migrate(TagProject p)
     {
-        // Пока версия одна; точка расширения для будущих миграций.
+        // Пока версия формата одна; точка расширения для будущих миграций.
     }
 }

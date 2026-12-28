@@ -1,7 +1,6 @@
 using SkiaSharp;
 using NumTag.Core.Document;
 using NumTag.Core.Geometry;
-using NumTag.Core.Rendering;
 using NumTag.Core.Numbering;
 using System.IO;
 using Svg.Skia;
@@ -10,9 +9,9 @@ using NumTag.App.Services;
 namespace NumTag.App.Rendering;
 
 /// <summary>
-/// SkiaSharp-рендерер бирок. Все координаты — в мм:
-/// превью листа задаёт canvas.Scale(px/мм) один раз,
-/// рендерер работает целиком в миллиметрах.
+/// SkiaSharp-рендерер бирок. Все координаты — в мм: превью листа задаёт canvas.Scale(px/мм)
+/// один раз, рендерер работает целиком в миллиметрах. Слои, их цвета и видимость
+/// берутся из проекта, поэтому предпросмотр совпадает с экспортом.
 /// </summary>
 public class SkiaTagRenderer
 {
@@ -26,9 +25,8 @@ public class SkiaTagRenderer
         var bmp = new SKBitmap((int)w, (int)h);
         using var canvas = new SKCanvas(bmp);
         canvas.Clear(SKColors.White);
-        // Смещение бирки внутрь на 10 px отступа
         canvas.Translate(10, 10);
-        canvas.Scale(MmToPx); // далее — мм
+        canvas.Scale(MmToPx);
         DrawTagOnCanvas(canvas, template, data, project);
         return bmp;
     }
@@ -54,14 +52,16 @@ public class SkiaTagRenderer
         var hole = TagGeometryBuilder.BuildHole(template);
         var text = PlaceholderResolver.Resolve(template.Number.Template, data, template.Number);
 
-        var cutLayer = project?.Layers.FirstOrDefault(l => l.Kind == LayerKind.Cut);
-        var holeLayer = project?.Layers.FirstOrDefault(l => l.Kind == LayerKind.Hole);
-        var textLayer = project?.Layers.FirstOrDefault(l => l.Kind == LayerKind.Text);
+        var cutLayer = ResolveLayer(project, template.CutLayerIndex, LayerKind.Cut);
+        var holeLayer = ResolveLayer(project, template.HoleLayerIndex, LayerKind.Hole);
+        var logoLayer = ResolveLayer(project, template.Logo.LayerIndex, LayerKind.Logo);
+        var textLayer = ResolveLayer(project, template.TextLayerIndex, LayerKind.Text);
 
         // 1. Контур бирки
-        using (var outlinePath = ToSkiaPath(outline))
+        if (IsVisible(cutLayer))
         {
-            var paint = new SKPaint
+            using var outlinePath = ToSkiaPath(outline);
+            using var paint = new SKPaint
             {
                 Style = SKPaintStyle.Stroke,
                 StrokeWidth = 0.25f,
@@ -71,10 +71,10 @@ public class SkiaTagRenderer
         }
 
         // 2. Отверстие
-        if (hole != null)
+        if (hole is not null && IsVisible(holeLayer))
         {
             using var holePath = ToSkiaPath(hole);
-            var paint = new SKPaint
+            using var paint = new SKPaint
             {
                 Style = SKPaintStyle.Stroke,
                 StrokeWidth = 0.25f,
@@ -83,8 +83,10 @@ public class SkiaTagRenderer
             canvas.DrawPath(holePath, paint);
         }
 
-        // Логотип рисуется до номера, чтобы центрированный логотип не закрывал текст.
-        if (!string.IsNullOrEmpty(template.Logo.SourcePath) || !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64))
+        // Логотип рисуется до номера, чтобы номер оставался читаемым.
+        var hasLogo = !string.IsNullOrEmpty(template.Logo.SourcePath) ||
+                      !string.IsNullOrEmpty(template.Logo.EmbeddedDataBase64);
+        if (hasLogo && IsVisible(logoLayer))
         {
             try
             {
@@ -92,7 +94,7 @@ public class SkiaTagRenderer
                 using var bmp = template.Logo.Format == LogoFormat.Svg
                     ? DecodeSvg(logoStream)
                     : SKBitmap.Decode(logoStream);
-                if (bmp != null)
+                if (bmp is not null)
                 {
                     ComputeLogoRect(template, out var x, out var y);
                     using var paint = new SKPaint
@@ -115,12 +117,20 @@ public class SkiaTagRenderer
             }
         }
 
-        // Номер остаётся поверх логотипа и остаётся читаемым при центрированном логотипе.
-        if (!string.IsNullOrWhiteSpace(text))
-        {
+        // Номер остаётся поверх логотипа.
+        if (!string.IsNullOrWhiteSpace(text) && IsVisible(textLayer))
             DrawText(canvas, template, text, ParseColor(textLayer?.ColorHex, SKColors.Black));
-        }
     }
+
+    private static TagLayer? ResolveLayer(TagProject? project, int index, LayerKind kind)
+    {
+        if (project?.Layers is null) return null;
+        if (index >= 0 && index < project.Layers.Count && project.Layers[index] is not null)
+            return project.Layers[index];
+        return project.Layers.FirstOrDefault(l => l.Kind == kind);
+    }
+
+    private static bool IsVisible(TagLayer? layer) => layer?.IsVisible ?? true;
 
     private static Stream GetLogoStream(LogoSettings logo)
     {
@@ -133,7 +143,7 @@ public class SkiaTagRenderer
 
     private static SKBitmap? DecodeSvg(Stream stream)
     {
-        var svg = new SKSvg();
+        using var svg = new SKSvg();
         svg.Load(stream);
         if (svg.Picture is null)
             return null;
@@ -150,7 +160,7 @@ public class SkiaTagRenderer
     }
 
     /// <summary>Прямоугольник логотипа в локальных координатах бирки (мм).</summary>
-    private LogoAnchor ComputeLogoRect(TagTemplate t, out double x, out double y)
+    private static void ComputeLogoRect(TagTemplate t, out double x, out double y)
     {
         var (lw, lh) = (t.Logo.WidthMm, t.Logo.HeightMm);
         var ox = t.Logo.OffsetXMm;
@@ -167,14 +177,13 @@ public class SkiaTagRenderer
             LogoAnchor.MiddleLeft or LogoAnchor.Center or LogoAnchor.MiddleRight => (t.HeightMm - lh) / 2 + oy,
             _ => t.HeightMm - lh + oy
         };
-        return t.Logo.Anchor;
     }
 
     private void DrawText(SKCanvas canvas, TagTemplate template, string text, SKColor color)
     {
         var settings = template.Text;
-        using var typeface = LoadTypeface(settings);
-        using var font = new SKFont(typeface, (float)settings.SizeMm);
+        using var typeface = SkiaTextHelper.LoadTypeface(settings);
+        using var font = new SKFont(typeface, (float)Math.Max(0.01, settings.SizeMm));
         using var paint = new SKPaint
         {
             Color = color,
@@ -182,16 +191,17 @@ public class SkiaTagRenderer
         };
 
         var area = TagGeometryBuilder.GetTextArea(template);
-        var lines = text.Split('\n');
+        var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        var lines = normalized.Split('\n');
         var letterSpacing = (float)settings.LetterSpacing;
-        var textWidth = lines.Length == 0 ? 0 : lines.Max(line => MeasureTextWidth(line, font, paint, letterSpacing));
+        var textWidth = lines.Length == 0 ? 0 : lines.Max(line => SkiaTextHelper.MeasureTextWidth(line, font, paint, letterSpacing));
         if (settings.AutoFit && textWidth > area.Width && textWidth > 0)
         {
             var scaleFactor = area.Width / textWidth;
-            font.Size = (float)(font.Size * scaleFactor);
+            font.Size *= (float)scaleFactor;
         }
 
-        var lineH = font.Size * (float)settings.LineSpacing;
+        var lineH = font.Size * (float)Math.Max(0.01, settings.LineSpacing);
         var totalHeight = lineH * lines.Length;
         var metrics = font.Metrics;
         double startY = settings.VAlign switch
@@ -204,109 +214,16 @@ public class SkiaTagRenderer
         for (var i = 0; i < lines.Length; i++)
         {
             var lineY = startY + lineH * i - metrics.Ascent;
-            var lineWidth = MeasureTextWidth(lines[i], font, paint, letterSpacing);
+            var lineWidth = SkiaTextHelper.MeasureTextWidth(lines[i], font, paint, letterSpacing);
             var lineX = settings.Align switch
             {
                 TextAlignment.Left => area.Left,
                 TextAlignment.Right => area.Left + area.Width - lineWidth,
                 _ => area.Center.X - lineWidth / 2
             };
-            DrawTextLine(canvas, lines[i], (float)lineX, (float)lineY, font, paint, letterSpacing, settings.Underline, settings.StrikeThrough);
+            SkiaTextHelper.DrawTextLine(canvas, lines[i], (float)lineX, (float)lineY, font, paint,
+                letterSpacing, settings.Underline, settings.StrikeThrough);
         }
-    }
-
-    private static void DrawTextLine(SKCanvas canvas, string text, float x, float y, SKFont font, SKPaint paint, float letterSpacing, bool underline, bool strikeThrough)
-    {
-        if (string.IsNullOrEmpty(text))
-            return;
-
-        if (Math.Abs(letterSpacing) < 0.0001f)
-        {
-            canvas.DrawText(text, x, y, font, paint);
-            DrawDecoration(canvas, x, y, MeasureTextWidth(text, font, paint, 0), font.Size, paint, underline, strikeThrough);
-            return;
-        }
-
-        var glyphs = GetGlyphs(font, text);
-        if (glyphs.Length == 0)
-            return;
-
-        var positions = new SKPoint[glyphs.Length];
-        var currentX = x;
-        for (var index = 0; index < glyphs.Length; index++)
-        {
-            positions[index] = new SKPoint(currentX, y);
-            currentX += MeasureGlyph(font, paint, glyphs[index]);
-            if (index + 1 < glyphs.Length)
-                currentX += letterSpacing;
-        }
-
-        using var builder = new SKTextBlobBuilder();
-        builder.AddPositionedRun(glyphs, font, positions);
-        using var blob = builder.Build();
-        if (blob != null)
-            canvas.DrawText(blob, 0, 0, paint);
-        DrawDecoration(canvas, x, y, currentX - x, font.Size, paint, underline, strikeThrough);
-    }
-
-    private static void DrawDecoration(SKCanvas canvas, float x, float baseline, float width, float size, SKPaint source, bool underline, bool strikeThrough)
-    {
-        if (!underline && !strikeThrough)
-            return;
-        using var decoration = new SKPaint { Color = source.Color, IsAntialias = true, StrokeWidth = Math.Max(0.1f, size * 0.08f), Style = SKPaintStyle.Stroke };
-        if (underline)
-            canvas.DrawLine(x, baseline + size * 0.12f, x + width, baseline + size * 0.12f, decoration);
-        if (strikeThrough)
-            canvas.DrawLine(x, baseline - size * 0.35f, x + width, baseline - size * 0.35f, decoration);
-    }
-
-    private static float MeasureTextWidth(string text, SKFont font, SKPaint paint, float letterSpacing)
-    {
-        if (string.IsNullOrEmpty(text))
-            return 0;
-
-        var glyphs = GetGlyphs(font, text);
-        if (glyphs.Length == 0)
-            return 0;
-
-        var width = font.MeasureText(glyphs, paint);
-        return width + Math.Max(0, glyphs.Length - 1) * letterSpacing;
-    }
-
-    private static ushort[] GetGlyphs(SKFont font, string text)
-    {
-        var glyphCount = font.CountGlyphs(text);
-        if (glyphCount <= 0)
-            return Array.Empty<ushort>();
-
-        var glyphs = new ushort[glyphCount];
-        font.GetGlyphs(text, glyphs);
-        return glyphs;
-    }
-
-    private static float MeasureGlyph(SKFont font, SKPaint paint, ushort glyph)
-    {
-        Span<ushort> oneGlyph = stackalloc ushort[1];
-        oneGlyph[0] = glyph;
-        return font.MeasureText(oneGlyph, paint);
-    }
-
-    private SKTypeface LoadTypeface(TextSettings settings)
-    {
-        if (!string.IsNullOrEmpty(settings.FontFamily))
-        {
-            // Поддержка пользовательских шрифтов через путь к файлу
-            if (File.Exists(settings.FontFamily))
-            {
-                return SKTypeface.FromFile(settings.FontFamily) ?? SKTypeface.Default;
-            }
-            var style = new SKFontStyle(
-                settings.Bold ? SKFontStyleWeight.Bold : SKFontStyleWeight.Normal,
-                SKFontStyleWidth.Normal,
-                settings.Italic ? SKFontStyleSlant.Italic : SKFontStyleSlant.Upright);
-            return SKTypeface.FromFamilyName(settings.FontFamily, style) ?? SKTypeface.Default;
-        }
-        return SKTypeface.Default;
     }
 
     private static SKPath ToSkiaPath(VectorPath path)

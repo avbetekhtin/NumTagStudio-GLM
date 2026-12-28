@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
@@ -18,7 +19,7 @@ public class DataTable
     public string GetValue(int rowIndex, string column)
     {
         var idx = GetColumnIndex(column);
-        if (idx < 0 || rowIndex >= Rows.Count) return string.Empty;
+        if (idx < 0 || rowIndex < 0 || rowIndex >= Rows.Count) return string.Empty;
         var row = Rows[rowIndex];
         return idx < row.Length ? row[idx] : string.Empty;
     }
@@ -26,7 +27,7 @@ public class DataTable
     public int GetColumnIndex(string column)
     {
         for (var i = 0; i < Headers.Count; i++)
-            if (string.Equals(Headers[i], column, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Headers[i], column?.Trim(), StringComparison.OrdinalIgnoreCase))
                 return i;
         return -1;
     }
@@ -37,7 +38,11 @@ public class DataTable
         if (rowIndex < 0 || rowIndex >= Rows.Count) return dict;
         var row = Rows[rowIndex];
         for (var i = 0; i < Headers.Count && i < row.Length; i++)
-            dict[Headers[i]] = row[i];
+        {
+            // При дубликатах заголовков приоритет у первого столбца — так же, как в GetValue.
+            if (!dict.ContainsKey(Headers[i]))
+                dict[Headers[i]] = row[i];
+        }
         return dict;
     }
 }
@@ -70,43 +75,95 @@ public class XlsxDataSource : IDataSource
     public DataTable Load()
     {
         using var workbook = new XLWorkbook(_path);
-        var ws = workbook.Worksheets.First();
         var table = new DataTable();
 
-        var firstRow = ws.FirstRowUsed();
-        var lastRow = ws.LastRowUsed();
-        if (firstRow == null) return table;
-
-        var firstCol = firstRow.FirstCellUsed()?.Address.ColumnNumber ?? 1;
-        var lastColNum = 1;
-
-        // Заголовки
-        var headerRow = ws.Row(firstRow.RowNumber());
-        for (var c = 1; c <= 200; c++)
+        // Первый лист, на котором реально есть данные. Пустые титульные листы не мешают импорту.
+        IXLWorksheet? ws = null;
+        int lastRowNum = 0, lastColNum = 0;
+        foreach (var candidate in workbook.Worksheets)
         {
-            var cell = headerRow.Cell(c);
-            if (!cell.IsEmpty())
+            var lastRow = candidate.LastRowUsed();
+            var lastCol = candidate.LastColumnUsed();
+            if (lastRow is null || lastCol is null) continue;
+            var maxRow = lastRow.RowNumber();
+            var maxCol = Math.Min(lastCol.ColumnNumber(), 1024);
+            if (!HasAnyContent(candidate, 1, maxRow, 1, maxCol)) continue;
+            ws = candidate;
+            lastRowNum = maxRow;
+            lastColNum = maxCol;
+            break;
+        }
+        if (ws is null) return table;
+
+        // Строка заголовков — первая непустая строка листа (пустые строки сверху пропускаются).
+        var headerRowNum = 0;
+        for (var r = 1; r <= lastRowNum && headerRowNum == 0; r++)
+        {
+            for (var c = 1; c <= lastColNum; c++)
             {
-                lastColNum = c;
-                table.Headers.Add(cell.GetString().Trim());
-            }
-            else if (table.Headers.Count > 0 && c < 200)
-            {
-                // Прерываемся после первой пустой колонки после заголовков
-                break;
+                if (GetCellText(ws.Cell(r, c)).Length > 0)
+                {
+                    headerRowNum = r;
+                    break;
+                }
             }
         }
+        if (headerRowNum == 0) return table;
 
-        for (var r = firstRow.RowNumber() + 1; r <= (lastRow?.RowNumber() ?? 0); r++)
+        // Пустая ячейка в строке заголовков НЕ обрывает импорт: просто пропускаем эту колонку,
+        // а все непустые заголовки (и соответствующие им колонки данных) сохраняем.
+        var columns = new List<(int Column, string Header)>();
+        for (var c = 1; c <= lastColNum; c++)
         {
-            var cells = new string[table.Headers.Count];
-            for (var c = 0; c < table.Headers.Count; c++)
-                cells[c] = ws.Cell(r, firstCol + c).GetString().Trim();
-            if (cells.Any(v => !string.IsNullOrWhiteSpace(v)))
-                table.Rows.Add(cells);
+            var header = GetCellText(ws.Cell(headerRowNum, c));
+            if (header.Length > 0)
+                columns.Add((c, header));
+        }
+        if (columns.Count == 0) return table;
+
+        foreach (var (_, header) in columns)
+            table.Headers.Add(header);
+
+        for (var r = headerRowNum + 1; r <= lastRowNum; r++)
+        {
+            var cells = new string[columns.Count];
+            var hasData = false;
+            for (var i = 0; i < columns.Count; i++)
+            {
+                cells[i] = GetCellText(ws.Cell(r, columns[i].Column));
+                if (!string.IsNullOrWhiteSpace(cells[i])) hasData = true;
+            }
+            if (hasData) table.Rows.Add(cells);
         }
 
         return table;
+    }
+
+    private static bool HasAnyContent(IXLWorksheet ws, int firstRow, int lastRow, int firstCol, int lastCol)
+    {
+        for (var r = firstRow; r <= lastRow; r++)
+            for (var c = firstCol; c <= lastCol; c++)
+                if (GetCellText(ws.Cell(r, c)).Length > 0) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Текст ячейки с учётом числового формата Excel. Для текстовых ячеек сохраняются
+    /// ведущие нули, для числовых — формат отображения («000123» остаётся «000123»).
+    /// </summary>
+    private static string GetCellText(IXLCell cell)
+    {
+        if (cell.IsEmpty()) return string.Empty;
+        try
+        {
+            if (cell.DataType == XLDataType.Text)
+                return cell.GetString().Trim();
+            return cell.GetFormattedString(CultureInfo.InvariantCulture).Trim();
+        }
+        catch
+        {
+            return cell.GetString().Trim();
+        }
     }
 }
 
@@ -119,39 +176,112 @@ public class CsvDataSource : IDataSource
     public DataTable Load()
     {
         var table = new DataTable();
+        var bytes = File.ReadAllBytes(_path);
+        var text = Decode(bytes);
+        if (text.Length > 0 && text[0] == '\uFEFF') text = text[1..];
+        if (text.Length == 0) return table;
 
-        // Автоопределение разделителя: ; или ,
-        var firstLine = File.ReadLines(_path, Encoding.UTF8).FirstOrDefault() ?? string.Empty;
-        var delimiter = firstLine.Count(ch => ch == ';') > firstLine.Count(ch => ch == ',') ? ';' : ',';
+        var delimiter = DetectDelimiter(text);
 
-        var config = new CsvConfiguration(System.Globalization.CultureInfo.InvariantCulture)
+        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
         {
             Delimiter = delimiter.ToString(),
+            HasHeaderRecord = true,
             MissingFieldFound = null,
-            BadDataFound = null,
-            TrimOptions = CsvHelper.Configuration.TrimOptions.Trim
+            BadDataFound = args => throw new InvalidDataException(
+                $"Некорректные данные CSV (строка {args.Context?.Parser?.Row ?? 0})."),
+            TrimOptions = TrimOptions.Trim,
+            IgnoreBlankLines = true
         };
 
-        using var reader = new StreamReader(_path, Encoding.UTF8);
+        using var reader = new StringReader(text);
         using var csv = new CsvReader(reader, config);
-        using var data = new CsvDataReader(csv);
-        if (data.FieldCount == 0) return table;
-        for (var i = 0; i < data.FieldCount; i++)
-            table.Headers.Add(data.GetName(i));
-        while (data.Read())
+        if (!csv.Read()) return table;
+        csv.ReadHeader();
+        var headerRecord = csv.HeaderRecord;
+        if (headerRecord is null || headerRecord.Length == 0) return table;
+        foreach (var h in headerRecord)
+            table.Headers.Add((h ?? string.Empty).Trim());
+
+        while (csv.Read())
         {
-            var cells = new string[data.FieldCount];
+            var cells = new string[table.Headers.Count];
             var hasData = false;
-            for (var i = 0; i < data.FieldCount; i++)
+            for (var i = 0; i < cells.Length; i++)
             {
-                cells[i] = data.GetValue(i)?.ToString() ?? string.Empty;
+                cells[i] = (csv.GetField(i) ?? string.Empty).Trim();
                 if (!string.IsNullOrWhiteSpace(cells[i])) hasData = true;
             }
-            if (hasData)
-                table.Rows.Add(cells);
+            if (hasData) table.Rows.Add(cells);
         }
 
         return table;
+    }
+
+    private static string Decode(byte[] bytes)
+    {
+        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+            return Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+
+        // Без BOM: если файл является корректным UTF-8 — читаем как UTF-8,
+        // иначе это типичный русский CSV из Excel в Windows-1251.
+        try
+        {
+            return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
+                .GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding(1251).GetString(bytes);
+        }
+    }
+
+    /// <summary>
+    /// Определяет разделитель по первой записи, учитывая кавычки: символы внутри
+    /// «"...;..."» не считаются разделителями. Поддерживаются , ; TAB |.
+    /// </summary>
+    private static char DetectDelimiter(string text)
+    {
+        var separators = new[] { ',', ';', '\t', '|' };
+        var counts = new int[separators.Length];
+        var inQuotes = false;
+        var seenContent = false;
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (!seenContent && (ch == '\r' || ch == '\n' || ch == ' '))
+                continue;
+            seenContent = true;
+
+            if (ch == '"')
+            {
+                if (inQuotes && i + 1 < text.Length && text[i + 1] == '"')
+                    i++;
+                else
+                    inQuotes = !inQuotes;
+                continue;
+            }
+
+            if (!inQuotes)
+            {
+                if (ch == '\r' || ch == '\n') break;
+                var idx = Array.IndexOf(separators, ch);
+                if (idx >= 0) counts[idx]++;
+            }
+        }
+
+        var best = 0;
+        for (var i = 1; i < separators.Length; i++)
+            if (counts[i] > counts[best]) best = i;
+        return counts[best] > 0 ? separators[best] : ',';
     }
 }
 
@@ -170,7 +300,7 @@ public static class DataSourceFactory
     }
 }
 
-/// <summary>Валидация данных: пустые значения, дубликаты.</summary>
+/// <summary>Валидация данных: пустые значения, обязательные колонки.</summary>
 public static class DataValidator
 {
     public static DataSourceValidation Validate(DataTable table, IReadOnlyList<string> requiredColumns)
@@ -180,13 +310,13 @@ public static class DataValidator
         if (table.RowCount == 0)
             result.Errors.Add("Источник данных не содержит строк.");
 
-        foreach (var col in requiredColumns)
+        foreach (var col in requiredColumns.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (table.GetColumnIndex(col) < 0)
-                result.Warnings.Add($"Колонка «{col}» отсутствует в источнике данных.");
+                result.Errors.Add($"Колонка «{col}» отсутствует в источнике данных.");
         }
 
-        // Проверка пустых значений в первой колонке
+        // Проверка пустых значений в первой колонке — предупреждение, не блокирующее экспорт.
         if (table.Headers.Count > 0)
         {
             var firstCol = table.Headers[0];

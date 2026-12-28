@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 
@@ -40,5 +41,15 @@ public partial class MainWindow : Window
     {
         (DataContext as ViewModels.MainViewModel)?.EndPreviewDrag();
         ((UIElement)sender).ReleaseMouseCapture();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (DataContext is ViewModels.MainViewModel vm && !vm.ConfirmClose())
+        {
+            e.Cancel = true;
+            return;
+        }
+        base.OnClosing(e);
     }
 }

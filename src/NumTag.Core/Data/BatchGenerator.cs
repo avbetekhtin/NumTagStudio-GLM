@@ -5,17 +5,18 @@ namespace NumTag.Core.Data;
 
 /// <summary>
 /// Генерирует список TagData для партии номерков:
-/// либо из источника данных (по строкам), либо по счётчику TagCount.
+/// из источника данных (по строкам) либо по счётчику TagCount.
+/// Если источник передан, но пуст, возвращается пустая партия — подменять данные
+/// счётчиком нельзя, иначе пользователь молча получает не тот тираж.
 /// </summary>
 public class BatchGenerator
 {
-    /// <summary>Сгенерировать данные партии из проекта.</summary>
     public static List<TagData> Generate(TagProject project, DataTable? dataTable = null)
     {
         var fmt = project.Template.Number;
         var list = new List<TagData>();
 
-        if (dataTable is { RowCount: > 0 })
+        if (dataTable is not null)
         {
             for (var i = 0; i < dataTable.RowCount; i++)
             {

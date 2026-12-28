@@ -47,74 +47,108 @@ public class LayoutResult
 
 /// <summary>
 /// Раскладывает номерки на листах: сетка с новыми страницами при переполнении.
-/// Проверяет выход за границы листа и пересечения.
+/// Поддерживает выбор оптимальной ориентации (AutoRotate90/AutoNest),
+/// центрирование фактически занятого блока и сброс нумерации на каждом листе.
 /// </summary>
 public class SheetLayoutEngine
 {
+    private readonly record struct Capacity(bool Fits, int Cols, int Rows, double UnitW, double UnitH, double TagW, double TagH)
+    {
+        public long PerSheet => Fits ? (long)Cols * Rows : 0;
+    }
+
     public LayoutResult Layout(TagProject project, IReadOnlyList<TagData> data)
     {
         var result = new LayoutResult();
         if (data.Count == 0) return result;
 
         var template = project.Template;
+        if (template.WidthMm <= 0 || template.HeightMm <= 0)
+        {
+            result.Warnings.Add("Некорректный размер бирки (ширина и высота должны быть больше нуля).");
+            return result;
+        }
+
         var (sheetW, sheetH) = project.Sheet.GetSizeMm();
+        if (sheetW <= 0 || sheetH <= 0)
+        {
+            result.Warnings.Add("Некорректный размер листа.");
+            return result;
+        }
+
         var margin = project.Sheet.MarginMm;
-        var rot = project.Layout.Rotation;
-
-        // Габарит бирки с учётом поворота
-        var (tw, th) = TagGeometryBuilder.GetRotatedSize(template, rot);
-
-        // Шаг сетки: размер бирки + расстояние между бирками
-        var unitW = tw + project.Layout.SpacingX;
-        var unitH = th + project.Layout.SpacingY;
-
-        // Область размещения (внутри полей)
         var areaX = margin;
         var areaY = margin;
         var areaW = sheetW - 2 * margin;
         var areaH = sheetH - 2 * margin;
-
-        if (areaW < tw || areaH < th)
+        if (areaW <= 0 || areaH <= 0)
         {
             result.Warnings.Add("Бирка не помещается в область листа (уменьшите поля или размер бирки).");
             return result;
         }
 
-        // Вместимость листа (без переполнений: считаем в double, ограничиваем разумным максимумом)
-        int cols = project.Layout.UseCopiesPerRow && project.Layout.CopiesPerRow > 0
-            ? Math.Min(project.Layout.CopiesPerRow, (int)(areaW / unitW))
-            : Math.Max(1, (int)(areaW / unitW));
-        int rows = Math.Max(1, (int)(areaH / unitH));
-        // Защита от вырожденных значений
-        cols = Math.Clamp(cols, 1, 10000);
-        rows = Math.Clamp(rows, 1, 10000);
+        var spacingX = project.Layout.SpacingX;
+        var spacingY = project.Layout.SpacingY;
+        if (spacingX < 0 || spacingY < 0)
+        {
+            result.Warnings.Add("Расстояния между бирками не могут быть отрицательными.");
+            return result;
+        }
 
-        long perSheet = (long)cols * rows;
+        var rotation = project.Layout.Rotation;
+        var autoRotate = project.Layout.AutoRotate90 || project.Layout.Mode == LayoutMode.AutoNest;
+        var chosen = ComputeCapacity(template, project, areaW, areaH, spacingX, spacingY, rotation);
+        if (autoRotate)
+        {
+            var rotated = ComputeCapacity(template, project, areaW, areaH, spacingX, spacingY, rotation + 90);
+            if (rotated.Fits && (!chosen.Fits || rotated.PerSheet > chosen.PerSheet))
+            {
+                chosen = rotated;
+                rotation += 90;
+            }
+        }
+        if (!chosen.Fits)
+        {
+            result.Warnings.Add("Бирка не помещается в область листа (уменьшите поля или размер бирки).");
+            return result;
+        }
+
+        var cols = Math.Clamp(chosen.Cols, 1, 10000);
+        var rows = Math.Clamp(chosen.Rows, 1, 10000);
+        var perSheet = (long)cols * rows;
+        var unitW = chosen.UnitW;
+        var unitH = chosen.UnitH;
+        var tw = chosen.TagW;
+        var th = chosen.TagH;
 
         SheetPage page = new();
         result.Pages.Add(page);
 
         foreach (var d in data)
         {
-            // Новая страница при заполнении текущей
             if (page.Tags.Count >= perSheet)
             {
                 page = new SheetPage();
                 result.Pages.Add(page);
             }
 
+            // Общее количество бирок на текущем листе (нужно для центрирования неполного блока).
+            var pageIndex = result.Pages.Count - 1;
+            var pageStartIndex = pageIndex * perSheet;
+            var pageItemCount = (int)Math.Min(perSheet, data.Count - pageStartIndex);
+            if (pageItemCount <= 0) pageItemCount = 1;
+
             long idx = page.Tags.Count;
             var row = (int)(idx / cols);
             var col = (int)(idx % cols);
 
-            // Центрирование содержимого: сдвигаем сетку, чтобы блок был по центру области
             double originX = areaX, originY = areaY;
             if (project.Sheet.CenterContent)
             {
-                var usedRows = Math.Min(rows, (int)((perSheet - page.Tags.Count % perSheet + cols - 1) / cols));
-                usedRows = Math.Min(rows, (int)Math.Ceiling((double)Math.Min(data.Count - (result.Pages.Count - 1) * perSheet, perSheet) / cols));
-                var blockW = Math.Min(cols, perSheet) * unitW - project.Layout.SpacingX;
-                var blockH = usedRows * unitH - project.Layout.SpacingY;
+                var usedCols = Math.Min(cols, pageItemCount);
+                var usedRows = (int)Math.Ceiling(pageItemCount / (double)cols);
+                var blockW = usedCols * unitW - spacingX;
+                var blockH = usedRows * unitH - spacingY;
                 originX = areaX + Math.Max(0, (areaW - blockW) / 2);
                 originY = areaY + Math.Max(0, (areaH - blockH) / 2);
             }
@@ -122,14 +156,25 @@ public class SheetLayoutEngine
             var cx = originX + col * unitW + tw / 2;
             var cy = originY + row * unitH + th / 2;
 
-            d.SheetIndex = result.Pages.Count - 1;
+            d.SheetIndex = pageIndex;
             page.Tags.Add(new PlacedTag
             {
                 Position = new Pt(cx, cy),
-                Rotation = rot,
+                Rotation = rotation,
                 Data = d,
                 Template = template
             });
+        }
+
+        // Сброс нумерации на каждом листе: пересчитываем Number по порядку на странице.
+        if (project.Layout.ResetNumberingPerSheet)
+        {
+            var fmt = project.Template.Number;
+            foreach (var p in result.Pages)
+            {
+                for (var i = 0; i < p.Tags.Count; i++)
+                    p.Tags[i].Data.Number = fmt.StartNumber + (long)i * fmt.Step;
+            }
         }
 
         // Проверка выхода за границы
@@ -147,5 +192,24 @@ public class SheetLayoutEngine
         }
 
         return result;
+    }
+
+    private static Capacity ComputeCapacity(TagTemplate template, TagProject project,
+        double areaW, double areaH, double spacingX, double spacingY, double rotation)
+    {
+        var (tw, th) = TagGeometryBuilder.GetRotatedSize(template, rotation);
+        if (tw <= 0 || th <= 0) return new Capacity(false, 0, 0, 0, 0, tw, th);
+        var unitW = tw + spacingX;
+        var unitH = th + spacingY;
+        if (unitW <= 0 || unitH <= 0) return new Capacity(false, 0, 0, unitW, unitH, tw, th);
+        if (areaW < tw || areaH < th) return new Capacity(false, 0, 0, unitW, unitH, tw, th);
+
+        int cols = project.Layout.UseCopiesPerRow && project.Layout.CopiesPerRow > 0
+            ? Math.Min(project.Layout.CopiesPerRow, (int)(areaW / unitW))
+            : (int)(areaW / unitW);
+        int rows = (int)(areaH / unitH);
+        cols = Math.Clamp(cols, 1, 10000);
+        rows = Math.Clamp(rows, 1, 10000);
+        return new Capacity(true, cols, rows, unitW, unitH, tw, th);
     }
 }
