@@ -1,7 +1,8 @@
 <Window x:Class="NumTag.App.Views.AboutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="О программе NumTag Studio" Height="400" Width="520"
+        Title="О программе NumTag Studio" Height="720" Width="640"
+        MinHeight="460" MinWidth="560"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Brush.Window.Background}">
     <Grid Margin="16">
@@ -13,19 +14,59 @@
 
         <StackPanel Grid.Row="0" Margin="0,0,0,12">
             <TextBlock Text="NumTag Studio" FontSize="24" FontWeight="Bold" Foreground="#1E5AFF"/>
-            <TextBlock Text="«Номерок Мастер» — генератор номерков и бирок" Foreground="{DynamicResource Brush.Text.Secondary}"/>
+            <TextBlock Text="«Номерок Мастер» — создание и нумерация номерков и бирок" Foreground="{DynamicResource Brush.Text.Secondary}"/>
             <TextBlock Text="{Binding VersionText, Mode=OneWay, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.Text.Secondary}"/>
         </StackPanel>
 
-        <Border Grid.Row="1" Style="{StaticResource PanelBorder}">
-            <StackPanel>
-                <TextBlock Text="Экспорт" FontWeight="Bold" Margin="0,0,0,6" Foreground="{DynamicResource Brush.Text.Primary}"/>
-                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
-                           Text="SVG — векторный экспорт контура, текста и логотипа."/>
-                <TextBlock Text="Техподдержка" FontWeight="Bold" Margin="0,12,0,6" Foreground="{DynamicResource Brush.Text.Primary}"/>
-                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
-                           Text="Telegram: @abetekhtin&#x0a;E-mail: avbetekhtin@yandex.ru&#x0a;Логи: %LOCALAPPDATA%\NumTagStudio\logs"/>
-            </StackPanel>
+        <Border Grid.Row="1" Style="{StaticResource PanelBorder}" Padding="16">
+            <ScrollViewer x:Name="ContentScroller"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False">
+                <StackPanel>
+                    <TextBlock Text="Назначение" FontSize="13" FontWeight="Bold" Margin="0,0,0,4"
+                               Foreground="{DynamicResource Brush.Text.Primary}"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="Создание номерков и бирок с нумерацией, заполнением из XLSX/CSV, раскладкой на листе и экспортом. Работает под Windows x64; требуется .NET 8 Desktop Runtime."/>
+
+                    <TextBlock Text="Экспорт" FontSize="13" FontWeight="Bold" Margin="0,0,0,4"
+                               Foreground="{DynamicResource Brush.Text.Primary}"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• SVG — векторный экспорт: весь текст переведён в кривые, растровый логотип трассирован в контуры; элементов &lt;text&gt; и &lt;image&gt; нет."/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• PDF и AI — векторные контуры и текст, один лист на страницу; слои не сохраняются, логотипы растровые. AI — PDF-совместимый файл."/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• DXF — контуры LWPOLYLINE, номера TEXT, логотипы IMAGE (PNG в папке &lt;имя&gt;_files); листы размещены по вертикали."/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• EPS — PostScript Level 2; контуры и текст в кривых, логотипы встроены как растровые изображения; листы размещены по вертикали."/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• DWG — через установленный ODA File Converter; без него сохраняется DXF и выводится уведомление."/>
+
+                    <TextBlock Text="Проект и данные" FontSize="13" FontWeight="Bold" Margin="0,0,0,4"
+                               Foreground="{DynamicResource Brush.Text.Primary}"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• .ntag — ZIP-архив с настройками проекта и встроенными логотипом, пользовательским шрифтом и источником данных CSV/XLSX."/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,3"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• XLSX — первый непустой лист. CSV — UTF-8, UTF-16, Windows-1251."/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,12"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="• Ошибки входных данных (например, пустая таблица или отсутствующая колонка) блокируют экспорт. Скрытые слои не экспортируются."/>
+
+                    <TextBlock Text="Техподдержка" FontSize="13" FontWeight="Bold" Margin="0,0,0,4"
+                               Foreground="{DynamicResource Brush.Text.Primary}"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12"
+                               Foreground="{DynamicResource Brush.Text.Secondary}"
+                               Text="Telegram: @abetekhtin&#x0a;E-mail: avbetekhtin@yandex.ru&#x0a;Журнал: %LOCALAPPDATA%\NumTagStudio\logs"/>
+                </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">

@@ -4,7 +4,7 @@ namespace NumTag.App.Views;
 
 public partial class AboutWindow : Window
 {
-    public string VersionText => $"Версия {NumTag.Core.AppInfo.Version} (сборка)";
+    public string VersionText => $"Версия приложения: {NumTag.Core.AppInfo.Version}";
 
     public AboutWindow()
     {
