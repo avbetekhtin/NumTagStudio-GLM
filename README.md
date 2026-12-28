@@ -1,4 +1,4 @@
-# NumTag Studio 1.0.22 / «Номерок Мастер»
+# NumTag Studio 1.0.23 / «Номерок Мастер»
 
 Windows-приложение для генерации номерков и бирок с экспортом в векторные форматы
 (SVG, PDF, DXF, AI, EPS, DWG*) и заполнением из Excel/CSV.
@@ -68,5 +68,6 @@ installer/           — Inno Setup
 
 ## Поддержка
 
-- E-mail: support@numtag.example
+- Техподдержка: Telegram [@abetekhtin](https://t.me/abetekhtin)
+- E-mail: avbetekhtin@yandex.ru
 - Логи: `%LOCALAPPDATA%\NumTagStudio\logs\numtag-ГГГГ-ММ-ДД.log`

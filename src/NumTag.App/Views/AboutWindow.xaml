@@ -22,9 +22,9 @@
                 <TextBlock Text="Экспорт" FontWeight="Bold" Margin="0,0,0,6" Foreground="{DynamicResource Brush.Text.Primary}"/>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
                            Text="SVG — векторный экспорт контура, текста и логотипа."/>
-                <TextBlock Text="Поддержка" FontWeight="Bold" Margin="0,12,0,6" Foreground="{DynamicResource Brush.Text.Primary}"/>
+                <TextBlock Text="Техподдержка" FontWeight="Bold" Margin="0,12,0,6" Foreground="{DynamicResource Brush.Text.Primary}"/>
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.Text.Secondary}"
-                           Text="E-mail: support@numtag.example&#x0a;Логи: %LOCALAPPDATA%\NumTagStudio\logs"/>
+                           Text="Telegram: @abetekhtin&#x0a;E-mail: avbetekhtin@yandex.ru&#x0a;Логи: %LOCALAPPDATA%\NumTagStudio\logs"/>
             </StackPanel>
         </Border>
 

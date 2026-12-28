@@ -12,7 +12,7 @@ public partial class HelpWindow : Window
         "Переменные Excel",
         "Экспорт",
         "Частые вопросы (FAQ)",
-        "Поддержка"
+        "Техподдержка"
     };
 
     public HelpWindow()
@@ -31,7 +31,7 @@ public partial class HelpWindow : Window
             "Переменные Excel" => BuildExcelDoc(),
             "Экспорт" => BuildExportDoc(),
             "Частые вопросы (FAQ)" => BuildFaqDoc(),
-            "Поддержка" => BuildSupportDoc(),
+            "Техподдержка" => BuildSupportDoc(),
             _ => BuildQuickStartDoc()
         };
     }
@@ -110,10 +110,10 @@ public partial class HelpWindow : Window
     private static FlowDocument BuildSupportDoc()
     {
         var doc = new FlowDocument();
-        doc.Blocks.Add(new Paragraph(new Run("Поддержка") { FontWeight = FontWeights.Bold, FontSize = 20 }));
+        doc.Blocks.Add(new Paragraph(new Run("Техподдержка") { FontWeight = FontWeights.Bold, FontSize = 20 }));
         doc.Blocks.Add(new Paragraph(new Run(
             "Telegram: @abetekhtin\n" +
-            "E-mail: support@numtag.example\n\n" +
+            "E-mail: avbetekhtin@yandex.ru\n\n" +
             "Перед обращением приложите файл журнала: %LOCALAPPDATA%\\NumTagStudio\\logs\\numtag-ГГГГ-ММ-ДД.log\n" +
             "Укажите версию программы (О программе → версия).")));
         return doc;
